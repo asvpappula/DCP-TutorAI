@@ -32,7 +32,7 @@ export default async function AdminLayout({
 }) {
   const pathname = headers().get('next-url')
   
-  if (pathname === '/admin/login') {
+  if (pathname === '/admin/login' || pathname === '/admin/signup') {
     return <>{children}</>
   }
 

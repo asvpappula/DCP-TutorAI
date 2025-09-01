@@ -15,6 +15,7 @@ import {
   Card,
   CardContent,
   CardDescription,
+  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -123,7 +124,13 @@ export default function AdminLoginPage() {
             </Button>
           </form>
         </CardContent>
-        <CardFooter className="flex justify-center text-sm">
+        <CardFooter className="flex flex-col gap-2 justify-center text-sm">
+           <p>
+            Don't have an admin account?{" "}
+            <Link href="/admin/signup" className="font-semibold text-primary underline-offset-4 hover:underline">
+              Admin Sign Up
+            </Link>
+          </p>
            <p>
             Not an admin?{" "}
             <Link href="/login" className="font-semibold text-primary underline-offset-4 hover:underline">
