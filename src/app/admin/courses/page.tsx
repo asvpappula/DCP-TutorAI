@@ -47,7 +47,7 @@ export default function AdminCoursesPage() {
   const handleAddCourse = (newCourse: Omit<Course, "id" | "sessions">) => {
     setCourses((prev) => [
       ...prev,
-      { ...newCourse, id: `c${prev.length + 1}`, sessions: [] },
+      { ...newCourse, id: `c${Math.random()}`, sessions: [] },
     ]);
   };
 
