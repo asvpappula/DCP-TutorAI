@@ -1,3 +1,6 @@
+"use client";
+
+import { useState, useEffect } from "react";
 import {
   Card,
   CardContent,
@@ -14,7 +17,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { mockTranscripts } from "@/lib/mock-data";
+import { getTranscripts } from "@/lib/data";
 import type { Transcript } from "@/lib/types";
 
 function StatusBadge({ status }: { status: Transcript["status"] }) {
@@ -42,7 +45,12 @@ function StatusBadge({ status }: { status: Transcript["status"] }) {
 }
 
 export default function AdminDashboardPage() {
-  const transcripts = mockTranscripts;
+  const [transcripts, setTranscripts] = useState<Transcript[]>([]);
+
+  useEffect(() => {
+    setTranscripts(getTranscripts());
+  }, []);
+
 
   return (
     <div className="p-4 sm:p-6">

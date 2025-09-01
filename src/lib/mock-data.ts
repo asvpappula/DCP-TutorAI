@@ -19,17 +19,29 @@ export const mockTranscripts: Transcript[] = [
     id: "t2",
     courseName: "Deep Computer Pondering",
     sessionName: "Session 2: The Qualia Problem",
-    status: "Processing",
+    status: "Completed",
     uploadDate: "2024-05-22",
-    content: "...",
+    content: `[0:01] We continue our discussion on the Qualia Problem.
+[0:08] A key thought experiment is 'Mary's Room', proposed by Frank Jackson.
+[0:15] Mary is a brilliant scientist who knows everything there is to know about the science of color.
+[0:22] However, she has been confined to a black-and-white room her entire life.
+[0:30] If Mary is released and sees the color red for the first time, does she learn something new?
+[0:40] If she does, it suggests that physical knowledge is incomplete, and that qualia are real, non-physical properties.
+[0:55] This has significant implications for building a truly conscious AI.`,
   },
   {
     id: "t3",
     courseName: "Advanced Algorithmic Musings",
     sessionName: "Session 1: P vs NP",
-    status: "Failed",
+    status: "Completed",
     uploadDate: "2024-05-21",
-    content: "...",
+    content: `[0:01] Today's topic is one of the most famous unsolved problems in computer science: P versus NP.
+[0:12] Informally, P is the set of problems that can be solved quickly by a computer.
+[0:20] NP is the set of problems for which a given solution can be verified quickly.
+[0:28] The question is, if we can verify a solution quickly, can we also find that solution quickly?
+[0:35] In other words, does P equal NP?
+[0:42] Most computer scientists believe that P does not equal NP, but it remains unproven.
+[0:50] A proof would have massive implications for cryptography, optimization, and AI.`,
   },
 ];
 

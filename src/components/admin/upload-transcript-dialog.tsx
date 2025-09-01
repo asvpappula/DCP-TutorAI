@@ -48,6 +48,7 @@ type UploadTranscriptDialogProps = {
   onOpenChange: (open: boolean) => void;
   session: Session;
   courseName: string;
+  onUploadComplete: (sessionId: string, transcriptId: string, transcriptContent: string) => void;
 };
 
 export function UploadTranscriptDialog({
@@ -55,6 +56,7 @@ export function UploadTranscriptDialog({
   onOpenChange,
   session,
   courseName,
+  onUploadComplete,
 }: UploadTranscriptDialogProps) {
   const { toast } = useToast();
   const [isUploading, setIsUploading] = useState(false);
@@ -78,9 +80,10 @@ export function UploadTranscriptDialog({
       if (result.success) {
         toast({
           title: "Upload Successful",
-          description: "Transcript is now being processed.",
+          description: "Transcript has been saved.",
         });
-        // In a real app, you'd trigger a re-fetch of the data here
+        const transcriptId = `t${Date.now()}`;
+        onUploadComplete(session.id, transcriptId, transcriptContent);
       } else {
         throw new Error(result.message || "Processing failed.");
       }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -11,8 +11,8 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Plus, Upload, MoreVertical, Trash2 } from "lucide-react";
-import { mockCourses, mockTranscripts } from "@/lib/mock-data";
-import type { Course, Session } from "@/lib/types";
+import { getCourses, saveCourses, getTranscripts, saveTranscripts } from "@/lib/data";
+import type { Course, Session, Transcript } from "@/lib/types";
 import { AddCourseDialog } from "@/components/admin/add-course-dialog";
 import { AddSessionDialog } from "@/components/admin/add-session-dialog";
 import { UploadTranscriptDialog } from "@/components/admin/upload-transcript-dialog";
@@ -35,7 +35,8 @@ import {
 } from "@/components/ui/alert-dialog";
 
 export default function AdminCoursesPage() {
-  const [courses, setCourses] = useState<Course[]>(mockCourses);
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [transcripts, setTranscripts] = useState<Transcript[]>([]);
   const [isAddCourseOpen, setAddCourseOpen] = useState(false);
   const [isAddSessionOpen, setAddSessionOpen] = useState(false);
   const [isUploadOpen, setUploadOpen] = useState(false);
@@ -43,33 +44,79 @@ export default function AdminCoursesPage() {
   const [selectedSession, setSelectedSession] = useState<Session | null>(null);
   const [isDeleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [courseToDelete, setCourseToDelete] = useState<string | null>(null);
+  const [sessionToUpload, setSessionToUpload] = useState<{
+    session: Session;
+    courseName: string;
+  } | null>(null);
+
+  useEffect(() => {
+    setCourses(getCourses());
+    setTranscripts(getTranscripts());
+  }, []);
+
+  const updateCourses = (newCourses: Course[]) => {
+    setCourses(newCourses);
+    saveCourses(newCourses);
+  };
+
+  const updateTranscripts = (newTranscripts: Transcript[]) => {
+    setTranscripts(newTranscripts);
+    saveTranscripts(newTranscripts);
+  };
 
   const handleAddCourse = (newCourse: Omit<Course, "id" | "sessions">) => {
-    setCourses((prev) => [
-      ...prev,
-      { ...newCourse, id: `c${Math.random()}`, sessions: [] },
-    ]);
+    const updatedCourses = [
+      ...courses,
+      { ...newCourse, id: `c${Date.now()}`, sessions: [] },
+    ];
+    updateCourses(updatedCourses);
   };
 
   const handleAddSession = (newSession: Omit<Session, "id">) => {
     if (!selectedCourseId) return;
-    setCourses((prev) =>
-      prev.map((c) =>
-        c.id === selectedCourseId
-          ? {
-              ...c,
-              sessions: [
-                ...c.sessions,
-                { ...newSession, id: `s${Math.random()}` },
-              ],
-            }
-          : c
-      )
+    const updatedCourses = courses.map((c) =>
+      c.id === selectedCourseId
+        ? {
+            ...c,
+            sessions: [
+              ...c.sessions,
+              { ...newSession, id: `s${Date.now()}` },
+            ],
+          }
+        : c
     );
+    updateCourses(updatedCourses);
+  };
+
+  const handleUploadComplete = (
+    sessionId: string,
+    transcriptId: string,
+    transcriptContent: string
+  ) => {
+    const newTranscript: Transcript = {
+      id: transcriptId,
+      courseName: sessionToUpload!.courseName,
+      sessionName: sessionToUpload!.session.name,
+      status: "Completed", // Or "Processing" if you have a backend
+      uploadDate: new Date().toISOString().split("T")[0],
+      content: transcriptContent,
+    };
+    updateTranscripts([...transcripts, newTranscript]);
+
+    const updatedCourses = courses.map((c) => ({
+      ...c,
+      sessions: c.sessions.map((s) =>
+        s.id === sessionId ? { ...s, transcriptId } : s
+      ),
+    }));
+    updateCourses(updatedCourses);
+
+    setUploadOpen(false);
+    setSessionToUpload(null);
   };
 
   const handleDeleteCourse = (courseId: string) => {
-    setCourses((prev) => prev.filter((c) => c.id !== courseId));
+    updateCourses(courses.filter((c) => c.id !== courseId));
     setDeleteDialogOpen(false);
     setCourseToDelete(null);
   };
@@ -77,10 +124,6 @@ export default function AdminCoursesPage() {
   const openDeleteDialog = (courseId: string) => {
     setCourseToDelete(courseId);
     setDeleteDialogOpen(true);
-  };
-
-  const findCourseBySession = (sessionId: string) => {
-    return courses.find((c) => c.sessions.some((s) => s.id === sessionId));
   };
 
   return (
@@ -131,7 +174,7 @@ export default function AdminCoursesPage() {
               <h4 className="mb-2 text-sm font-medium">Sessions</h4>
               <div className="space-y-2">
                 {course.sessions.map((session) => {
-                  const transcript = mockTranscripts.find(
+                  const transcript = transcripts.find(
                     (t) => t.id === session.transcriptId
                   );
                   return (
@@ -150,12 +193,10 @@ export default function AdminCoursesPage() {
                             variant="outline"
                             size="sm"
                             onClick={() => {
-                              setSelectedSession(session);
-                              const courseForSession = findCourseBySession(
-                                session.id
-                              );
-                              if (courseForSession)
-                                setSelectedCourseId(courseForSession.id);
+                              setSessionToUpload({
+                                session,
+                                courseName: course.name,
+                              });
                               setUploadOpen(true);
                             }}
                           >
@@ -213,12 +254,18 @@ export default function AdminCoursesPage() {
           onAddSession={handleAddSession}
         />
       )}
-      {selectedSession && selectedCourseId && (
+      {sessionToUpload && (
         <UploadTranscriptDialog
           open={isUploadOpen}
-          onOpenChange={setUploadOpen}
-          session={selectedSession}
-          courseName={courses.find((c) => c.id === selectedCourseId)?.name || ""}
+          onOpenChange={(isOpen) => {
+            if (!isOpen) {
+              setSessionToUpload(null);
+            }
+            setUploadOpen(isOpen);
+          }}
+          session={sessionToUpload.session}
+          courseName={sessionToUpload.courseName}
+          onUploadComplete={handleUploadComplete}
         />
       )}
       <AlertDialog

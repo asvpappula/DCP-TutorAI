@@ -12,41 +12,47 @@ import {
 } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Bot, User, Send, AlertCircle } from "lucide-react";
+import { Bot, User, Send, Book, AlertCircle } from "lucide-react";
 import { ChatMessage } from "@/components/chat/chat-message";
 import { generateGroundedAnswer } from "@/ai/flows/generate-grounded-answers";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { getCourses, getTranscripts } from "@/lib/data";
+import type { Course, Transcript } from "@/lib/types";
 
 interface Message {
   role: "user" | "assistant";
   content: string;
 }
 
-// NOTE: In a real app, you'd fetch this from a DB based on the selected course.
-const MOCK_TRANSCRIPT = `[0:01] Welcome to Introduction to Deep Computer Pondering. I am your professor, Dr. Cortex.
-[0:05] Today, we will explore the fundamentals of artificial consciousness.
-[0:10] The core concept is the 'ghost in the machine', a term coined by Gilbert Ryle. It refers to the mind-body dualism.
-[0:20] Our first topic is the 'Qualia Problem'. Why do we experience things subjectively?
-[0:28] For example, the redness of red. An AI can identify the wavelength of red light, but does it 'see' red like we do? This is a deep philosophical question.
-[0:45] We will be using the 'Cognitron' framework for our examples. It's a theoretical model for a conscious AI.
-[1:02] Please read chapter 1 of 'The Pondering Brain' for our next session. It covers the history of AI philosophy.`;
-
 export default function ChatPage() {
   const [messages, setMessages] = useState<Message[]>([
     {
       role: "assistant",
       content:
-        "Hello! I am the DCP TutorAI. How can I help you with your course material today?",
+        "Hello! I am the DCP TutorAI. Please select a course to begin.",
     },
   ]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [transcripts, setTranscripts] = useState<Transcript[]>([]);
+  const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setCourses(getCourses());
+    setTranscripts(getTranscripts());
+  }, []);
 
   const scrollToBottom = () => {
     if (scrollAreaRef.current) {
-      // A bit of a hack to get to the viewport element inside ScrollArea
       const viewport = scrollAreaRef.current.querySelector(
         "div[data-radix-scroll-area-viewport]"
       );
@@ -60,9 +66,17 @@ export default function ChatPage() {
     scrollToBottom();
   }, [messages]);
 
+  const selectedCourse = courses.find((c) => c.id === selectedCourseId);
+  const courseTranscript = transcripts
+    .filter((t) =>
+      selectedCourse?.sessions.some((s) => s.transcriptId === t.id)
+    )
+    .map((t) => t.content)
+    .join("\n\n---\n\n");
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!input.trim() || isLoading) return;
+    if (!input.trim() || isLoading || !selectedCourseId) return;
 
     const userMessage: Message = { role: "user", content: input };
     setMessages((prev) => [...prev, userMessage]);
@@ -70,9 +84,13 @@ export default function ChatPage() {
     setIsLoading(true);
 
     try {
+      if (!courseTranscript) {
+        throw new Error("No transcript available for this course.");
+      }
+
       const response = await generateGroundedAnswer({
         question: input,
-        transcript: MOCK_TRANSCRIPT,
+        transcript: courseTranscript,
       });
 
       const assistantMessage: Message = {
@@ -84,7 +102,10 @@ export default function ChatPage() {
       console.error("Error generating answer:", error);
       const errorMessage: Message = {
         role: "assistant",
-        content: "Sorry, I encountered an error. Please try again.",
+        content:
+          error instanceof Error
+            ? error.message
+            : "Sorry, I encountered an error. Please try again.",
       };
       setMessages((prev) => [...prev, errorMessage]);
     } finally {
@@ -96,9 +117,39 @@ export default function ChatPage() {
     <div className="container mx-auto h-full p-4 md:p-6">
       <Card className="flex h-full flex-col shadow-lg">
         <CardHeader>
-          <CardTitle className="font-headline text-2xl">
-            Ask a Question
-          </CardTitle>
+          <div className="flex items-center justify-between">
+            <CardTitle className="font-headline text-2xl">
+              Ask a Question
+            </CardTitle>
+            <div className="w-64">
+              <Select
+                value={selectedCourseId ?? undefined}
+                onValueChange={(val) => {
+                  setSelectedCourseId(val);
+                  setMessages([
+                    {
+                      role: "assistant",
+                      content: `Switched to ${
+                        courses.find((c) => c.id === val)?.name
+                      }. How can I help you?`,
+                    },
+                  ]);
+                }}
+              >
+                <SelectTrigger>
+                  <Book className="mr-2 h-4 w-4 text-muted-foreground" />
+                  <SelectValue placeholder="Select a course..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {courses.map((course) => (
+                    <SelectItem key={course.id} value={course.id}>
+                      {course.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
         </CardHeader>
         <CardContent className="flex-1 overflow-hidden">
           <ScrollArea className="h-full pr-4" ref={scrollAreaRef}>
@@ -126,7 +177,7 @@ export default function ChatPage() {
                   >
                     <ChatMessage
                       content={message.content}
-                      transcript={MOCK_TRANSCRIPT}
+                      transcript={courseTranscript}
                     />
                   </div>
                   {message.role === "user" && (
@@ -165,7 +216,11 @@ export default function ChatPage() {
             <Textarea
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Type your question about the course material..."
+              placeholder={
+                !selectedCourseId
+                  ? "Please select a course to start chatting."
+                  : "Type your question about the course material..."
+              }
               className="min-h-0 flex-1 resize-none"
               rows={1}
               onKeyDown={(e) => {
@@ -174,12 +229,12 @@ export default function ChatPage() {
                   handleSubmit(e);
                 }
               }}
-              disabled={isLoading}
+              disabled={isLoading || !selectedCourseId}
             />
             <Button
               type="submit"
               size="icon"
-              disabled={isLoading || !input.trim()}
+              disabled={isLoading || !input.trim() || !selectedCourseId}
             >
               <Send className="h-4 w-4" />
             </Button>
