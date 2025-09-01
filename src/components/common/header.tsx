@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/auth-context";
 import { getAuth, signOut } from "firebase/auth";
 import { app } from "@/lib/firebase";
-import { AuthTabs } from "@/components/auth/auth-tabs";
 
 export function Header() {
   const pathname = usePathname();
@@ -25,13 +24,10 @@ export function Header() {
   const isAuthPage =
     pathname.includes("/login") || pathname.includes("/signup");
 
-  const getActiveTab = () => {
-    if (pathname === "/login") return "login";
-    if (pathname === "/signup") return "signup";
-    if (pathname === "/admin/login") return "admin-login";
-    if (pathname === "/admin/signup") return "admin-signup";
-    return undefined;
-  };
+  if (isAuthPage) {
+    return null;
+  }
+
 
   return (
     <header className="border-b bg-card">

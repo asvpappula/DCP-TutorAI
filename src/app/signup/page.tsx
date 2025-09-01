@@ -1,169 +1,352 @@
 
-"use client";
+'use client';
 
-import { useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useForm, zodResolver } from '@mantine/form';
+import { z } from 'zod';
 import {
   getAuth,
   createUserWithEmailAndPassword,
   sendEmailVerification,
-  type User,
-} from "firebase/auth";
-import { app } from "@/lib/firebase";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { useToast } from "@/hooks/use-toast";
-import { AuthTabs } from "@/components/auth/auth-tabs";
+  GoogleAuthProvider,
+  signInWithPopup,
+} from 'firebase/auth';
+import { app } from '@/lib/firebase';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { useToast } from '@/hooks/use-toast';
+import { Logo } from '@/components/common/logo';
+import { Mail, Lock, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
-async function handleLogin(user: User) {
-  const token = await user.getIdToken();
-  const response = await fetch("/api/login", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ token }),
+const schema = z
+  .object({
+    email: z.string().email({ message: 'Enter a valid email' }),
+    password: z
+      .string()
+      .min(8, { message: 'Password must be at least 8 characters' }),
+    confirmPassword: z
+      .string()
+      .min(8, { message: 'Password must be at least 8 characters' }),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: "Passwords don't match",
+    path: ['confirmPassword'],
   });
-  return response.ok;
-}
+
+type Role = 'student' | 'admin';
 
 export default function SignupPage() {
   const router = useRouter();
   const { toast } = useToast();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
+  const [role, setRole] = useState<Role>('student');
   const [isLoading, setIsLoading] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
-  const handleEmailSignUp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (password !== confirmPassword) {
-      toast({
-        variant: "destructive",
-        title: "Signup Failed",
-        description: "Passwords do not match.",
-      });
+  const form = useForm({
+    validate: zodResolver(schema),
+    initialValues: {
+      email: '',
+      password: '',
+      confirmPassword: '',
+    },
+  });
+
+  const handleSignUp = async (values: z.infer<typeof schema>) => {
+    setIsLoading(true);
+
+    if (role === 'admin' && !values.email.endsWith('@dreamcollegepath.com')) {
+      form.setFieldError(
+        'email',
+        'Admin accounts require a @dreamcollegepath.com email'
+      );
+      setIsLoading(false);
       return;
     }
-    setIsLoading(true);
+
     const auth = getAuth(app);
-
     try {
-      const result = await createUserWithEmailAndPassword(
+      const userCredential = await createUserWithEmailAndPassword(
         auth,
-        email,
-        password
+        values.email,
+        values.password
       );
-      // Optional: Send email verification
-      await sendEmailVerification(result.user);
-
+      await sendEmailVerification(userCredential.user);
       toast({
-        title: "Verification Email Sent",
-        description:
-          "Please check your inbox to verify your email address before logging in.",
+        title: 'Account created.',
+        description: 'Verification email sent. Please check your inbox.',
       });
-
-      // Redirect to login page with a success message
-      router.push("/login?success=signup");
+      router.push(role === 'admin' ? '/admin/login' : '/login');
     } catch (error: any) {
-      console.error("Authentication error:", error);
-      let description = "An error occurred during sign-up. Please try again.";
-      if (error.code === "auth/email-already-in-use") {
-        description = "This email is already in use. Please try logging in.";
-      } else if (error.code === "auth/weak-password") {
-        description =
-          "Password is too weak. It should be at least 6 characters.";
+      if (error.code === 'auth/email-already-in-use') {
+        form.setFieldError('email', 'This email is already in use');
+      } else {
+        toast({
+          variant: 'destructive',
+          title: 'Uh oh! Something went wrong.',
+          description: error.message,
+        });
       }
-      toast({
-        variant: "destructive",
-        title: "Signup Failed",
-        description,
-      });
     } finally {
       setIsLoading(false);
     }
   };
 
+  const handleGoogleSignUp = async () => {
+    setIsGoogleLoading(true);
+    const provider = new GoogleAuthProvider();
+    const auth = getAuth(app);
+    try {
+      const result = await signInWithPopup(auth, provider);
+      const user = result.user;
+      
+      if (role === 'admin' && (!user.email || !user.email.endsWith('@dreamcollegepath.com'))) {
+        await user.delete();
+        toast({
+            variant: 'destructive',
+            title: 'Admin Access Restricted',
+            description: 'Only users with a @dreamcollegepath.com email can sign up as an admin.',
+        });
+        await auth.signOut();
+      } else {
+        toast({
+          title: 'Account created!',
+          description: "You've successfully signed up with Google.",
+        });
+        router.push(role === 'admin' ? '/admin' : '/');
+      }
+    } catch (error: any) {
+       toast({
+          variant: 'destructive',
+          title: 'Google Sign-Up Failed',
+          description: 'Could not complete sign up with Google. Please try again.',
+        });
+    } finally {
+      setIsGoogleLoading(false);
+    }
+  };
+
+
   return (
-    <div className="container mx-auto flex h-full items-center justify-center p-4">
-      <div className="w-full max-w-sm">
-        <AuthTabs activeTab="signup" />
-        <Card className="rounded-t-none">
-          <CardHeader className="text-center">
-            <CardTitle className="font-headline text-2xl">
-              Create an Account
-            </CardTitle>
-            <CardDescription>
+    <div className="flex min-h-screen w-full flex-col items-center justify-center bg-gradient-to-br from-slate-50 to-slate-200 p-4">
+      <div className="w-full max-w-md">
+        <div className="mb-4 flex justify-center">
+            <div className="flex items-center gap-2">
+                <Logo className="text-indigo-600 h-8 w-8" />
+                <span className="text-2xl font-bold text-slate-800">DCP TutorAI</span>
+            </div>
+        </div>
+
+        <div className="bg-white p-6 rounded-2xl shadow-lg w-full">
+            <div className="flex items-center justify-between mb-6">
+                <div className="flex rounded-lg bg-slate-100 p-1">
+                    <button
+                        onClick={() => router.push('/login')}
+                        className="px-4 py-1.5 text-sm font-medium text-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 rounded-md"
+                    >
+                        Sign In
+                    </button>
+                    <button
+                        className="px-4 py-1.5 text-sm font-medium bg-white text-indigo-600 shadow-sm rounded-md"
+                    >
+                        Sign Up
+                    </button>
+                </div>
+                 <div className="p-1 bg-slate-100 rounded-lg flex text-sm">
+                    <button
+                    onClick={() => setRole('student')}
+                    className={cn(
+                        "py-1 px-3 rounded-md transition-colors",
+                        role === 'student' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-600 hover:bg-slate-200'
+                    )}
+                    >
+                    Student
+                    </button>
+                    <button
+                    onClick={() => setRole('admin')}
+                    className={cn(
+                        "py-1 px-3 rounded-md transition-colors",
+                        role === 'admin' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-600 hover:bg-slate-200'
+                    )}
+                    >
+                    Admin
+                    </button>
+                </div>
+            </div>
+
+          <div className="text-center mb-6">
+            <h1 className="text-2xl font-bold text-slate-900">
+              Create your account
+            </h1>
+            <p className="text-slate-500 mt-1">
               Sign up to get started with DCP TutorAI.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleEmailSignUp} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
+            </p>
+          </div>
+
+          <form onSubmit={form.onSubmit(handleSignUp)} className="space-y-5">
+            <div className="space-y-2">
+              <label
+                htmlFor="email"
+                className="text-sm font-medium text-slate-700"
+              >
+                Email
+              </label>
+              <div className="relative">
+                <Mail
+                  className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400"
+                  aria-hidden="true"
+                />
                 <Input
                   id="email"
                   type="email"
-                  placeholder="student@example.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  disabled={isLoading}
+                  placeholder="your@email.com"
+                  className="pl-10"
+                  {...form.getInputProps('email')}
+                  aria-invalid={!!form.errors.email}
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="password">Password</Label>
+              {form.errors.email && (
+                <p className="text-xs text-red-500">{form.errors.email}</p>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <label
+                htmlFor="password"
+                className="text-sm font-medium text-slate-700"
+              >
+                Password
+              </label>
+              <div className="relative">
+                <Lock
+                  className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400"
+                  aria-hidden="true"
+                />
                 <Input
                   id="password"
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  disabled={isLoading}
+                  type={showPassword ? 'text' : 'password'}
+                  placeholder="••••••••"
+                  className="pl-10"
+                  {...form.getInputProps('password')}
+                  aria-invalid={!!form.errors.password}
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-5 w-5 text-slate-400" />
+                  ) : (
+                    <Eye className="h-5 w-5 text-slate-400" />
+                  )}
+                </button>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="confirm-password">Confirm Password</Label>
+              <p className="text-xs text-slate-500">Must be at least 8 characters.</p>
+              {form.errors.password && (
+                <p className="text-xs text-red-500">{form.errors.password}</p>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <label
+                htmlFor="confirm-password"
+                className="text-sm font-medium text-slate-700"
+              >
+                Confirm Password
+              </label>
+              <div className="relative">
+                <Lock
+                  className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400"
+                  aria-hidden="true"
+                />
                 <Input
                   id="confirm-password"
-                  type="password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  required
-                  disabled={isLoading}
+                  type={showConfirmPassword ? 'text' : 'password'}
+                  placeholder="••••••••"
+                  className="pl-10"
+                  {...form.getInputProps('confirmPassword')}
+                  aria-invalid={!!form.errors.confirmPassword}
                 />
+                 <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2"
+                  aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showConfirmPassword ? (
+                    <EyeOff className="h-5 w-5 text-slate-400" />
+                  ) : (
+                    <Eye className="h-5 w-5 text-slate-400" />
+                  )}
+                </button>
               </div>
-              <Button
-                type="submit"
-                className="w-full"
-                disabled={isLoading || !email || !password || !confirmPassword}
+              {form.errors.confirmPassword && (
+                <p className="text-xs text-red-500">{form.errors.confirmPassword}</p>
+              )}
+            </div>
+
+            <Button
+              type="submit"
+              className="w-full bg-indigo-600 hover:bg-indigo-700"
+              disabled={!form.isValid() || isLoading}
+            >
+              {isLoading && (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              )}
+              Create Account
+            </Button>
+          </form>
+          
+          <div className="relative my-6">
+            <div className="absolute inset-0 flex items-center">
+              <span className="w-full border-t border-slate-300" />
+            </div>
+            <div className="relative flex justify-center text-xs uppercase">
+              <span className="bg-white px-2 text-slate-500">Or continue with</span>
+            </div>
+          </div>
+
+          <Button
+            variant="outline"
+            className="w-full"
+            onClick={handleGoogleSignUp}
+            disabled={isGoogleLoading}
+          >
+            {isGoogleLoading ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <svg
+                className="mr-2 h-4 w-4"
+                aria-hidden="true"
+                focusable="false"
+                data-prefix="fab"
+                data-icon="google"
+                role="img"
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 488 512"
               >
-                {isLoading ? "Creating Account..." : "Sign Up"}
-              </Button>
-            </form>
-          </CardContent>
-          <CardFooter className="flex justify-center text-sm">
-            <p>
-              Already have an account?{" "}
-              <Link
-                href="/login"
-                className="font-semibold text-primary underline-offset-4 hover:underline"
-              >
-                Sign In
-              </Link>
-            </p>
-          </CardFooter>
-        </Card>
+                <path
+                  fill="currentColor"
+                  d="M488 261.8C488 403.3 381.5 512 244 512 109.8 512 0 402.2 0 256S109.8 0 244 0c73 0 135.7 28.7 182.5 73.4l-78.6 78.6C324.7 112.3 287.5 96 244 96c-85.6 0-154.5 68.9-154.5 160s68.9 160 154.5 160c97.2 0 131.3-72.8 136.8-109.9H244V261.8h244z"
+                ></path>
+              </svg>
+            )}
+            Continue with Google
+          </Button>
+
+          <p className="mt-6 text-center text-sm text-slate-600">
+            Already have an account?{' '}
+            <Link href="/login" className="font-semibold text-indigo-600 hover:underline">
+              Sign In
+            </Link>
+          </p>
+        </div>
       </div>
     </div>
   );
