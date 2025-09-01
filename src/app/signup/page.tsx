@@ -4,7 +4,8 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useForm, zodResolver } from '@mantine/form';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import {
   getAuth,
@@ -37,6 +38,8 @@ const schema = z
   });
 
 type Role = 'student' | 'admin';
+type SignUpFormValues = z.infer<typeof schema>;
+
 
 export default function SignupPage() {
   const router = useRouter();
@@ -47,22 +50,25 @@ export default function SignupPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
-  const form = useForm({
-    validate: zodResolver(schema),
-    initialValues: {
+  const form = useForm<SignUpFormValues>({
+    resolver: zodResolver(schema),
+    defaultValues: {
       email: '',
       password: '',
       confirmPassword: '',
     },
+    mode: 'onChange',
   });
 
-  const handleSignUp = async (values: z.infer<typeof schema>) => {
+  const { register, handleSubmit, formState: { errors, isValid } } = form;
+
+  const handleSignUp = async (values: SignUpFormValues) => {
     setIsLoading(true);
 
     if (role === 'admin' && !values.email.endsWith('@dreamcollegepath.com')) {
-      form.setFieldError(
+      form.setError(
         'email',
-        'Admin accounts require a @dreamcollegepath.com email'
+        { type: 'manual', message: 'Admin accounts require a @dreamcollegepath.com email' }
       );
       setIsLoading(false);
       return;
@@ -80,10 +86,13 @@ export default function SignupPage() {
         title: 'Account created.',
         description: 'Verification email sent. Please check your inbox.',
       });
-      router.push(role === 'admin' ? '/admin/login' : '/login');
+      // In a real app, you might want to redirect after a short delay
+      setTimeout(() => {
+        router.push(role === 'admin' ? '/admin/login' : '/login');
+      }, 2000)
     } catch (error: any) {
       if (error.code === 'auth/email-already-in-use') {
-        form.setFieldError('email', 'This email is already in use');
+        form.setError('email', { type: 'manual', message: 'This email is already in use' });
       } else {
         toast({
           variant: 'destructive',
@@ -187,7 +196,7 @@ export default function SignupPage() {
             </p>
           </div>
 
-          <form onSubmit={form.onSubmit(handleSignUp)} className="space-y-5">
+          <form onSubmit={handleSubmit(handleSignUp)} className="space-y-5">
             <div className="space-y-2">
               <label
                 htmlFor="email"
@@ -205,12 +214,12 @@ export default function SignupPage() {
                   type="email"
                   placeholder="your@email.com"
                   className="pl-10"
-                  {...form.getInputProps('email')}
-                  aria-invalid={!!form.errors.email}
+                  {...register('email')}
+                  aria-invalid={!!errors.email}
                 />
               </div>
-              {form.errors.email && (
-                <p className="text-xs text-red-500">{form.errors.email}</p>
+              {errors.email && (
+                <p className="text-xs text-red-500">{errors.email.message}</p>
               )}
             </div>
 
@@ -231,8 +240,8 @@ export default function SignupPage() {
                   type={showPassword ? 'text' : 'password'}
                   placeholder="••••••••"
                   className="pl-10"
-                  {...form.getInputProps('password')}
-                  aria-invalid={!!form.errors.password}
+                  {...register('password')}
+                  aria-invalid={!!errors.password}
                 />
                 <button
                   type="button"
@@ -248,8 +257,8 @@ export default function SignupPage() {
                 </button>
               </div>
               <p className="text-xs text-slate-500">Must be at least 8 characters.</p>
-              {form.errors.password && (
-                <p className="text-xs text-red-500">{form.errors.password}</p>
+              {errors.password && (
+                <p className="text-xs text-red-500">{errors.password.message}</p>
               )}
             </div>
 
@@ -270,8 +279,8 @@ export default function SignupPage() {
                   type={showConfirmPassword ? 'text' : 'password'}
                   placeholder="••••••••"
                   className="pl-10"
-                  {...form.getInputProps('confirmPassword')}
-                  aria-invalid={!!form.errors.confirmPassword}
+                  {...register('confirmPassword')}
+                  aria-invalid={!!errors.confirmPassword}
                 />
                  <button
                   type="button"
@@ -286,15 +295,15 @@ export default function SignupPage() {
                   )}
                 </button>
               </div>
-              {form.errors.confirmPassword && (
-                <p className="text-xs text-red-500">{form.errors.confirmPassword}</p>
+              {errors.confirmPassword && (
+                <p className="text-xs text-red-500">{errors.confirmPassword.message}</p>
               )}
             </div>
 
             <Button
               type="submit"
               className="w-full bg-indigo-600 hover:bg-indigo-700"
-              disabled={!form.isValid() || isLoading}
+              disabled={!isValid || isLoading}
             >
               {isLoading && (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
