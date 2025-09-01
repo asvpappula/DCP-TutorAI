@@ -22,6 +22,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
+import { AuthTabs } from "@/components/auth/auth-tabs";
 
 async function handleLogin(user: User) {
   const token = await user.getIdToken();
@@ -83,56 +84,64 @@ export default function AdminLoginPage() {
 
   return (
     <div className="container mx-auto flex h-full items-center justify-center p-4">
-      <Card className="w-full max-w-sm">
-        <CardHeader className="text-center">
-          <CardTitle className="font-headline text-2xl">Admin Sign In</CardTitle>
-          <CardDescription>
-            Enter your admin credentials to access the dashboard.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleEmailSignIn} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="admin@dreamcollegepath.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                disabled={isLoading}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                disabled={isLoading}
-              />
-            </div>
-            <Button
-              type="submit"
-              className="w-full"
-              disabled={isLoading || !email || !password}
-            >
-              {isLoading ? "Signing in..." : "Sign In"}
-            </Button>
-          </form>
-        </CardContent>
-        <CardFooter className="flex justify-center text-sm">
-          <p>
-            Don't have an admin account?{" "}
-            <Link href="/admin/signup" className="font-semibold text-primary underline-offset-4 hover:underline">
-              Admin Sign Up
-            </Link>
-          </p>
-        </CardFooter>
-      </Card>
+      <div className="w-full max-w-sm">
+        <AuthTabs activeTab="admin-login" />
+        <Card className="rounded-t-none">
+          <CardHeader className="text-center">
+            <CardTitle className="font-headline text-2xl">
+              Admin Sign In
+            </CardTitle>
+            <CardDescription>
+              Enter your admin credentials to access the dashboard.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleEmailSignIn} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="email">Email</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  placeholder="admin@dreamcollegepath.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  disabled={isLoading}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="password">Password</Label>
+                <Input
+                  id="password"
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  disabled={isLoading}
+                />
+              </div>
+              <Button
+                type="submit"
+                className="w-full"
+                disabled={isLoading || !email || !password}
+              >
+                {isLoading ? "Signing in..." : "Sign In"}
+              </Button>
+            </form>
+          </CardContent>
+          <CardFooter className="flex justify-center text-sm">
+            <p>
+              Don't have an admin account?{" "}
+              <Link
+                href="/admin/signup"
+                className="font-semibold text-primary underline-offset-4 hover:underline"
+              >
+                Admin Sign Up
+              </Link>
+            </p>
+          </CardFooter>
+        </Card>
+      </div>
     </div>
   );
 }

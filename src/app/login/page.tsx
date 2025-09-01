@@ -24,6 +24,7 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AlertCircle } from "lucide-react";
+import { AuthTabs } from "@/components/auth/auth-tabs";
 
 async function handleLogin(user: User) {
   const token = await user.getIdToken();
@@ -67,8 +68,7 @@ export default function LoginPage() {
       } else {
         throw new Error("Login failed after authentication.");
       }
-    } catch (error: any)
-       {
+    } catch (error: any) {
       console.error("Authentication error:", error);
       toast({
         variant: "destructive",
@@ -82,83 +82,86 @@ export default function LoginPage() {
 
   return (
     <div className="container mx-auto flex h-full items-center justify-center p-4">
-      <Card className="w-full max-w-sm">
-        <CardHeader className="text-center">
-          <CardTitle className="font-headline text-2xl">
-            Welcome Back
-          </CardTitle>
-          <CardDescription>
-            Enter your credentials to access your account.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {error === "admin-required" && (
-            <Alert variant="destructive">
-              <AlertCircle className="h-4 w-4" />
-              <AlertTitle>Access Denied</AlertTitle>
-              <AlertDescription>
-                You must be an admin to access this page. Please sign in with a
-                @dreamcollegepath.com email address.
-              </AlertDescription>
-            </Alert>
-          )}
-           {success === "signup" && (
-            <Alert variant="default" className="border-green-500 text-green-700 [&>svg]:text-green-700">
-               <AlertCircle className="h-4 w-4" />
-              <AlertTitle>Signup Successful</AlertTitle>
-              <AlertDescription>
-                You can now log in with your new account.
-              </AlertDescription>
-            </Alert>
-          )}
-          <form onSubmit={handleEmailSignIn} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="m@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                disabled={isLoading}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                disabled={isLoading}
-              />
-            </div>
-            <Button
-              type="submit"
-              className="w-full"
-              disabled={isLoading || !email || !password}
-            >
-              {isLoading ? "Signing in..." : "Sign In"}
-            </Button>
-          </form>
-        </CardContent>
-        <CardFooter className="flex flex-col items-center justify-center gap-4 text-sm">
-          <p>
-            Don't have an account?{" "}
-            <Link href="/signup" className="font-semibold text-primary underline-offset-4 hover:underline">
-              Sign Up
-            </Link>
-          </p>
-           <p>
-            Are you an admin?{" "}
-            <Link href="/admin/login" className="font-semibold text-primary underline-offset-4 hover:underline">
-              Admin Sign In
-            </Link>
-          </p>
-        </CardFooter>
-      </Card>
+      <div className="w-full max-w-sm">
+        <AuthTabs activeTab="login" />
+        <Card className="rounded-t-none">
+          <CardHeader className="text-center">
+            <CardTitle className="font-headline text-2xl">
+              Welcome Back
+            </CardTitle>
+            <CardDescription>
+              Enter your credentials to access your account.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {error === "admin-required" && (
+              <Alert variant="destructive">
+                <AlertCircle className="h-4 w-4" />
+                <AlertTitle>Access Denied</AlertTitle>
+                <AlertDescription>
+                  You must be an admin to access this page. Please sign in with
+                  a @dreamcollegepath.com email address.
+                </AlertDescription>
+              </Alert>
+            )}
+            {success === "signup" && (
+              <Alert
+                variant="default"
+                className="border-green-500 text-green-700 [&>svg]:text-green-700"
+              >
+                <AlertCircle className="h-4 w-4" />
+                <AlertTitle>Signup Successful</AlertTitle>
+                <AlertDescription>
+                  You can now log in with your new account.
+                </AlertDescription>
+              </Alert>
+            )}
+            <form onSubmit={handleEmailSignIn} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="email">Email</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  placeholder="m@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  disabled={isLoading}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="password">Password</Label>
+                <Input
+                  id="password"
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  disabled={isLoading}
+                />
+              </div>
+              <Button
+                type="submit"
+                className="w-full"
+                disabled={isLoading || !email || !password}
+              >
+                {isLoading ? "Signing in..." : "Sign In"}
+              </Button>
+            </form>
+          </CardContent>
+          <CardFooter className="flex flex-col items-center justify-center gap-4 text-sm">
+            <p>
+              Don't have an account?{" "}
+              <Link
+                href="/signup"
+                className="font-semibold text-primary underline-offset-4 hover:underline"
+              >
+                Sign Up
+              </Link>
+            </p>
+          </CardFooter>
+        </Card>
+      </div>
     </div>
   );
 }

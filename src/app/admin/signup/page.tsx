@@ -23,6 +23,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
+import { AuthTabs } from "@/components/auth/auth-tabs";
 
 export default function AdminSignupPage() {
   const router = useRouter();
@@ -39,7 +40,8 @@ export default function AdminSignupPage() {
       toast({
         variant: "destructive",
         title: "Invalid Email",
-        description: "Only @dreamcollegepath.com emails are allowed for admin signup.",
+        description:
+          "Only @dreamcollegepath.com emails are allowed for admin signup.",
       });
       return;
     }
@@ -56,23 +58,28 @@ export default function AdminSignupPage() {
     const auth = getAuth(app);
 
     try {
-      const result = await createUserWithEmailAndPassword(auth, email, password);
+      const result = await createUserWithEmailAndPassword(
+        auth,
+        email,
+        password
+      );
       await sendEmailVerification(result.user);
-      
+
       toast({
         title: "Verification Email Sent",
-        description: "Please check your inbox to verify your email address before logging in.",
+        description:
+          "Please check your inbox to verify your email address before logging in.",
       });
 
       router.push("/admin/login");
-
     } catch (error: any) {
       console.error("Authentication error:", error);
       let description = "An error occurred during sign-up. Please try again.";
-      if (error.code === 'auth/email-already-in-use') {
+      if (error.code === "auth/email-already-in-use") {
         description = "This email is already in use. Please try logging in.";
-      } else if (error.code === 'auth/weak-password') {
-        description = "Password is too weak. It should be at least 6 characters.";
+      } else if (error.code === "auth/weak-password") {
+        description =
+          "Password is too weak. It should be at least 6 characters.";
       }
       toast({
         variant: "destructive",
@@ -86,69 +93,75 @@ export default function AdminSignupPage() {
 
   return (
     <div className="container mx-auto flex h-full items-center justify-center p-4">
-      <Card className="w-full max-w-sm">
-        <CardHeader className="text-center">
-          <CardTitle className="font-headline text-2xl">
-            Admin Account Creation
-          </CardTitle>
-          <CardDescription>
-            Create an administrator account for DCP TutorAI.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleEmailSignUp} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="admin@dreamcollegepath.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                disabled={isLoading}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                disabled={isLoading}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="confirm-password">Confirm Password</Label>
-              <Input
-                id="confirm-password"
-                type="password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                required
-                disabled={isLoading}
-              />
-            </div>
-            <Button
-              type="submit"
-              className="w-full"
-              disabled={isLoading || !email || !password || !confirmPassword}
-            >
-              {isLoading ? "Creating Account..." : "Sign Up"}
-            </Button>
-          </form>
-        </CardContent>
-        <CardFooter className="flex justify-center text-sm">
-          <p>
-            Already have an admin account?{" "}
-            <Link href="/admin/login" className="font-semibold text-primary underline-offset-4 hover:underline">
-              Sign In
-            </Link>
-          </p>
-        </CardFooter>
-      </Card>
+      <div className="w-full max-w-sm">
+        <AuthTabs activeTab="admin-signup" />
+        <Card className="rounded-t-none">
+          <CardHeader className="text-center">
+            <CardTitle className="font-headline text-2xl">
+              Admin Account Creation
+            </CardTitle>
+            <CardDescription>
+              Create an administrator account for DCP TutorAI.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleEmailSignUp} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="email">Email</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  placeholder="admin@dreamcollegepath.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  disabled={isLoading}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="password">Password</Label>
+                <Input
+                  id="password"
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  disabled={isLoading}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="confirm-password">Confirm Password</Label>
+                <Input
+                  id="confirm-password"
+                  type="password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  required
+                  disabled={isLoading}
+                />
+              </div>
+              <Button
+                type="submit"
+                className="w-full"
+                disabled={isLoading || !email || !password || !confirmPassword}
+              >
+                {isLoading ? "Creating Account..." : "Sign Up"}
+              </Button>
+            </form>
+          </CardContent>
+          <CardFooter className="flex justify-center text-sm">
+            <p>
+              Already have an admin account?{" "}
+              <Link
+                href="/admin/login"
+                className="font-semibold text-primary underline-offset-4 hover:underline"
+              >
+                Sign In
+              </Link>
+            </p>
+          </CardFooter>
+        </Card>
+      </div>
     </div>
   );
 }

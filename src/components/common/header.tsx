@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/auth-context";
 import { getAuth, signOut } from "firebase/auth";
 import { app } from "@/lib/firebase";
+import { AuthTabs } from "@/components/auth/auth-tabs";
 
 export function Header() {
   const pathname = usePathname();
@@ -21,7 +22,16 @@ export function Header() {
   };
 
   const isAdminPage = pathname.startsWith("/admin");
-  const isAuthPage = pathname.includes("/login") || pathname.includes("/signup");
+  const isAuthPage =
+    pathname.includes("/login") || pathname.includes("/signup");
+
+  const getActiveTab = () => {
+    if (pathname === "/login") return "login";
+    if (pathname === "/signup") return "signup";
+    if (pathname === "/admin/login") return "admin-login";
+    if (pathname === "/admin/signup") return "admin-signup";
+    return undefined;
+  };
 
   return (
     <header className="border-b bg-card">
@@ -43,34 +53,23 @@ export function Header() {
             user.email_verified && (
               <Button
                 asChild
-                variant={pathname.startsWith("/admin") && !pathname.includes('login') ? "secondary" : "ghost"}
+                variant={
+                  pathname.startsWith("/admin") && !pathname.includes("login")
+                    ? "secondary"
+                    : "ghost"
+                }
               >
                 <Link href="/admin">Admin Dashboard</Link>
               </Button>
             )}
           {!loading && user && <Button onClick={handleLogout}>Logout</Button>}
-          {!loading && !user && isAuthPage && (
-            <div className="flex items-center gap-2">
-              <Button asChild variant={pathname === '/login' ? 'secondary' : 'ghost'}>
-                <Link href="/login">Sign In</Link>
-              </Button>
-              <Button asChild variant={pathname === '/signup' ? 'secondary' : 'ghost'}>
-                <Link href="/signup">Sign Up</Link>
-              </Button>
-              <Button asChild variant={pathname === '/admin/login' ? 'secondary' : 'ghost'}>
-                <Link href="/admin/login">Admin Sign In</Link>
-              </Button>
-              <Button asChild variant={pathname === '/admin/signup' ? 'secondary' : 'ghost'}>
-                <Link href="/admin/signup">Admin Sign Up</Link>
-              </Button>
-            </div>
-          )}
+          
           {!loading && !user && !isAuthPage && (
             <>
-              <Button asChild variant='ghost'>
+              <Button asChild variant="ghost">
                 <Link href="/login">Sign In</Link>
               </Button>
-               <Button asChild>
+              <Button asChild>
                 <Link href="/signup">Sign Up</Link>
               </Button>
             </>
