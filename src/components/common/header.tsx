@@ -1,3 +1,4 @@
+
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -20,7 +21,7 @@ export function Header() {
   };
 
   const isAdminPage = pathname.startsWith("/admin");
-  const isLoginPage = pathname === "/login" || pathname === "/signup";
+  const isAuthPage = pathname.includes("/login") || pathname === "/signup";
 
 
   return (
@@ -43,16 +44,21 @@ export function Header() {
             user.email_verified && (
               <Button
                 asChild
-                variant={pathname.startsWith("/admin") ? "secondary" : "ghost"}
+                variant={pathname.startsWith("/admin") && !pathname.includes('login') ? "secondary" : "ghost"}
               >
                 <Link href="/admin">Admin Dashboard</Link>
               </Button>
             )}
           {!loading && user && <Button onClick={handleLogout}>Logout</Button>}
-          {!loading && !user && !isLoginPage && (
-             <Button asChild variant='ghost'>
-             <Link href="/login">Login</Link>
-           </Button>
+          {!loading && !user && !isAuthPage && (
+            <>
+              <Button asChild variant='ghost'>
+                <Link href="/login">Sign In</Link>
+              </Button>
+               <Button asChild>
+                <Link href="/signup">Sign Up</Link>
+              </Button>
+            </>
           )}
         </nav>
       </div>

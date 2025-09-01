@@ -1,9 +1,12 @@
 
+
 import { redirect } from "next/navigation";
 import { getAuth } from "firebase-admin/auth";
 import { app } from "@/lib/firebase-admin";
 import { cookies } from "next/headers";
 import AdminLayoutClient from "@/components/admin/admin-layout-client";
+import { headers } from 'next/headers'
+
 
 async function getUser() {
   const sessionCookie = cookies().get("session")?.value;
@@ -27,6 +30,12 @@ export default async function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const pathname = headers().get('next-url')
+  
+  if (pathname === '/admin/login') {
+    return <>{children}</>
+  }
+
   const user = await getUser();
 
   const isAdmin =

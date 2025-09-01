@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -58,6 +59,7 @@ export default function LoginPage() {
       const success = await handleLogin(user);
       if (success) {
         if (user.email?.endsWith("@dreamcollegepath.com")) {
+          // This is a fallback, but admins should use the admin login page
           router.push("/admin");
         } else {
           router.push("/");
@@ -65,7 +67,8 @@ export default function LoginPage() {
       } else {
         throw new Error("Login failed after authentication.");
       }
-    } catch (error: any) {
+    } catch (error: any)
+       {
       console.error("Authentication error:", error);
       toast({
         variant: "destructive",
@@ -141,11 +144,17 @@ export default function LoginPage() {
             </Button>
           </form>
         </CardContent>
-        <CardFooter className="flex justify-center text-sm">
+        <CardFooter className="flex flex-col items-center justify-center gap-4 text-sm">
           <p>
             Don't have an account?{" "}
             <Link href="/signup" className="font-semibold text-primary underline-offset-4 hover:underline">
               Sign Up
+            </Link>
+          </p>
+           <p>
+            Are you an admin?{" "}
+            <Link href="/admin/login" className="font-semibold text-primary underline-offset-4 hover:underline">
+              Admin Sign In
             </Link>
           </p>
         </CardFooter>
