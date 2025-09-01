@@ -21,8 +21,7 @@ export function Header() {
   };
 
   const isAdminPage = pathname.startsWith("/admin");
-  const isAuthPage = pathname.includes("/login") || pathname === "/signup";
-
+  const isAuthPage = pathname.includes("/login") || pathname.includes("/signup");
 
   return (
     <header className="border-b bg-card">
@@ -50,6 +49,22 @@ export function Header() {
               </Button>
             )}
           {!loading && user && <Button onClick={handleLogout}>Logout</Button>}
+          {!loading && !user && isAuthPage && (
+            <div className="flex items-center gap-2">
+              <Button asChild variant={pathname === '/login' ? 'secondary' : 'ghost'}>
+                <Link href="/login">Sign In</Link>
+              </Button>
+              <Button asChild variant={pathname === '/signup' ? 'secondary' : 'ghost'}>
+                <Link href="/signup">Sign Up</Link>
+              </Button>
+              <Button asChild variant={pathname === '/admin/login' ? 'secondary' : 'ghost'}>
+                <Link href="/admin/login">Admin Sign In</Link>
+              </Button>
+              <Button asChild variant={pathname === '/admin/signup' ? 'secondary' : 'ghost'}>
+                <Link href="/admin/signup">Admin Sign Up</Link>
+              </Button>
+            </div>
+          )}
           {!loading && !user && !isAuthPage && (
             <>
               <Button asChild variant='ghost'>
