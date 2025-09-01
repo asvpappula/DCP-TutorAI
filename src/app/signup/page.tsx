@@ -35,14 +35,12 @@ const schema = z
     path: ['confirmPassword'],
   });
 
-type Role = 'student' | 'admin';
 type SignUpFormValues = z.infer<typeof schema>;
 
 
 export default function SignupPage() {
   const router = useRouter();
   const { toast } = useToast();
-  const [role, setRole] = useState<Role>('student');
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -62,15 +60,6 @@ export default function SignupPage() {
   const handleSignUp = async (values: SignUpFormValues) => {
     setIsLoading(true);
 
-    if (role === 'admin' && !values.email.endsWith('@dreamcollegepath.com')) {
-      form.setError(
-        'email',
-        { type: 'manual', message: 'Admin accounts require a @dreamcollegepath.com email' }
-      );
-      setIsLoading(false);
-      return;
-    }
-
     const auth = getAuth(app);
     try {
       const userCredential = await createUserWithEmailAndPassword(
@@ -85,7 +74,7 @@ export default function SignupPage() {
       });
       // In a real app, you might want to redirect after a short delay
       setTimeout(() => {
-        router.push(role === 'admin' ? '/admin/login' : '/login');
+        router.push('/login');
       }, 2000)
     } catch (error: any) {
       if (error.code === 'auth/email-already-in-use') {
@@ -129,20 +118,13 @@ export default function SignupPage() {
                 </div>
                  <div className="p-1 bg-slate-100 rounded-lg flex text-sm">
                     <button
-                    onClick={() => setRole('student')}
-                    className={cn(
-                        "py-1 px-3 rounded-md transition-colors",
-                        role === 'student' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-600 hover:bg-slate-200'
-                    )}
+                    className="py-1 px-3 rounded-md transition-colors bg-white text-indigo-600 shadow-sm"
                     >
                     Student
                     </button>
                     <button
                     onClick={() => router.push('/admin/login')}
-                    className={cn(
-                        "py-1 px-3 rounded-md transition-colors",
-                        role === 'admin' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-600 hover:bg-slate-200'
-                    )}
+                    className="py-1 px-3 rounded-md transition-colors text-slate-600 hover:bg-slate-200"
                     >
                     Admin
                     </button>
