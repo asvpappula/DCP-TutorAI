@@ -32,8 +32,12 @@ export default async function AdminLayout({
   const isAdmin =
     user?.email?.endsWith("@dreamcollegepath.com") && user.email_verified;
 
+  if (!user) {
+    return redirect("/login");
+  }
+
   if (!isAdmin) {
-    redirect("/login?error=admin-required");
+    return redirect("/?error=admin-required");
   }
 
   return <AdminLayoutClient>{children}</AdminLayoutClient>;

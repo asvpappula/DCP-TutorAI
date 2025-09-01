@@ -12,11 +12,13 @@ import {
 } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Bot, User, Send } from "lucide-react";
+import { Bot, User, Send, AlertCircle } from "lucide-react";
 import { ChatMessage } from "@/components/chat/chat-message";
 import { generateGroundedAnswer } from "@/ai/flows/generate-grounded-answers";
 import { useAuth } from "@/contexts/auth-context";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+
 
 interface Message {
   role: "user" | "assistant";
@@ -35,6 +37,8 @@ const MOCK_TRANSCRIPT = `[0:01] Welcome to Introduction to Deep Computer Ponderi
 export default function ChatPage() {
   const { user, loading } = useAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const error = searchParams.get("error");
   const [messages, setMessages] = useState<Message[]>([
     {
       role: "assistant",
@@ -112,6 +116,15 @@ export default function ChatPage() {
 
   return (
     <div className="container mx-auto h-full p-4 md:p-6">
+       {error === "admin-required" && (
+            <Alert variant="destructive" className="mb-4">
+              <AlertCircle className="h-4 w-4" />
+              <AlertTitle>Access Denied</AlertTitle>
+              <AlertDescription>
+                You do not have permission to view the admin dashboard.
+              </AlertDescription>
+            </Alert>
+          )}
       <Card className="flex h-full flex-col shadow-lg">
         <CardHeader>
           <CardTitle className="font-headline text-2xl">

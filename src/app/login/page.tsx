@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   getAuth,
-  signInWithPopup,
-  GoogleAuthProvider,
-  User,
+  signInWithEmailAndPassword,
+  type User,
 } from "firebase/auth";
 import { app } from "@/lib/firebase";
 import { Button } from "@/components/ui/button";
@@ -14,9 +14,12 @@ import {
   Card,
   CardContent,
   CardDescription,
+  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AlertCircle } from "lucide-react";
@@ -37,34 +40,30 @@ export default function LoginPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { toast } = useToast();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const error = searchParams.get("error");
+  const success = searchParams.get("success");
 
-  const handleGoogleSignIn = async () => {
+  const handleEmailSignIn = async (e: React.FormEvent) => {
+    e.preventDefault();
     setIsLoading(true);
     const auth = getAuth(app);
-    const provider = new GoogleAuthProvider();
 
     try {
-      const result = await signInWithPopup(auth, provider);
+      const result = await signInWithEmailAndPassword(auth, email, password);
       const user = result.user;
 
-      if (user.email?.endsWith("@dreamcollegepath.com")) {
-        // Admin user
-        const success = await handleLogin(user);
-        if (success) {
+      const success = await handleLogin(user);
+      if (success) {
+        if (user.email?.endsWith("@dreamcollegepath.com")) {
           router.push("/admin");
         } else {
-          throw new Error("Admin login failed.");
+          router.push("/");
         }
       } else {
-        // Student user
-        const success = await handleLogin(user);
-        if (success) {
-          router.push("/");
-        } else {
-          throw new Error("Student login failed.");
-        }
+        throw new Error("Login failed after authentication.");
       }
     } catch (error: any) {
       console.error("Authentication error:", error);
@@ -72,9 +71,7 @@ export default function LoginPage() {
         variant: "destructive",
         title: "Login Failed",
         description:
-          error.code === "auth/popup-closed-by-user"
-            ? "Login cancelled."
-            : "An error occurred during sign-in. Please try again.",
+          "Invalid email or password. Please try again or sign up.",
       });
       setIsLoading(false);
     }
@@ -85,10 +82,10 @@ export default function LoginPage() {
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
           <CardTitle className="font-headline text-2xl">
-            Welcome to DCP TutorAI
+            Welcome Back
           </CardTitle>
           <CardDescription>
-            Sign in to access your student or admin dashboard.
+            Enter your credentials to access your account.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -102,14 +99,56 @@ export default function LoginPage() {
               </AlertDescription>
             </Alert>
           )}
-          <Button
-            className="w-full"
-            onClick={handleGoogleSignIn}
-            disabled={isLoading}
-          >
-            {isLoading ? "Signing in..." : "Sign in with Google"}
-          </Button>
+           {success === "signup" && (
+            <Alert variant="default" className="border-green-500 text-green-700 [&>svg]:text-green-700">
+               <AlertCircle className="h-4 w-4" />
+              <AlertTitle>Signup Successful</AlertTitle>
+              <AlertDescription>
+                You can now log in with your new account.
+              </AlertDescription>
+            </Alert>
+          )}
+          <form onSubmit={handleEmailSignIn} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="email">Email</Label>
+              <Input
+                id="email"
+                type="email"
+                placeholder="m@example.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                disabled={isLoading}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="password">Password</Label>
+              <Input
+                id="password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                disabled={isLoading}
+              />
+            </div>
+            <Button
+              type="submit"
+              className="w-full"
+              disabled={isLoading || !email || !password}
+            >
+              {isLoading ? "Signing in..." : "Sign In"}
+            </Button>
+          </form>
         </CardContent>
+        <CardFooter className="flex justify-center text-sm">
+          <p>
+            Don't have an account?{" "}
+            <Link href="/signup" className="font-semibold text-primary underline-offset-4 hover:underline">
+              Sign Up
+            </Link>
+          </p>
+        </CardFooter>
       </Card>
     </div>
   );

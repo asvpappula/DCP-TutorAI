@@ -20,6 +20,8 @@ export function Header() {
   };
 
   const isAdminPage = pathname.startsWith("/admin");
+  const isLoginPage = pathname === "/login" || pathname === "/signup";
+
 
   return (
     <header className="border-b bg-card">
@@ -36,15 +38,22 @@ export function Header() {
               <Link href="/">Chat</Link>
             </Button>
           )}
-          {!loading && user && !isAdminPage && (
-             <Button
-             asChild
-             variant={pathname.startsWith("/admin") ? "secondary" : "ghost"}
-           >
-             <Link href="/admin">Admin Dashboard</Link>
+          {!loading &&
+            user?.email?.endsWith("@dreamcollegepath.com") &&
+            user.email_verified && (
+              <Button
+                asChild
+                variant={pathname.startsWith("/admin") ? "secondary" : "ghost"}
+              >
+                <Link href="/admin">Admin Dashboard</Link>
+              </Button>
+            )}
+          {!loading && user && <Button onClick={handleLogout}>Logout</Button>}
+          {!loading && !user && !isLoginPage && (
+             <Button asChild variant='ghost'>
+             <Link href="/login">Login</Link>
            </Button>
           )}
-          {!loading && user && <Button onClick={handleLogout}>Logout</Button>}
         </nav>
       </div>
     </header>
