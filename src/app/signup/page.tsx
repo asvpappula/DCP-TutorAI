@@ -138,7 +138,7 @@ export default function SignupPage() {
                     Student
                     </button>
                     <button
-                    onClick={() => setRole('admin')}
+                    onClick={() => router.push('/admin/login')}
                     className={cn(
                         "py-1 px-3 rounded-md transition-colors",
                         role === 'admin' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-600 hover:bg-slate-200'
