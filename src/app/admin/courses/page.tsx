@@ -10,7 +10,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Plus, Upload, MoreVertical } from "lucide-react";
+import { Plus, Upload, MoreVertical, Trash2 } from "lucide-react";
 import { mockCourses, mockTranscripts } from "@/lib/mock-data";
 import type { Course, Session } from "@/lib/types";
 import { AddCourseDialog } from "@/components/admin/add-course-dialog";
@@ -21,7 +21,18 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export default function AdminCoursesPage() {
   const [courses, setCourses] = useState<Course[]>(mockCourses);
@@ -30,6 +41,8 @@ export default function AdminCoursesPage() {
   const [isUploadOpen, setUploadOpen] = useState(false);
   const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
   const [selectedSession, setSelectedSession] = useState<Session | null>(null);
+  const [isDeleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [courseToDelete, setCourseToDelete] = useState<string | null>(null);
 
   const handleAddCourse = (newCourse: Omit<Course, "id" | "sessions">) => {
     setCourses((prev) => [
@@ -45,11 +58,25 @@ export default function AdminCoursesPage() {
         c.id === selectedCourseId
           ? {
               ...c,
-              sessions: [...c.sessions, { ...newSession, id: `s${Math.random()}` }],
+              sessions: [
+                ...c.sessions,
+                { ...newSession, id: `s${Math.random()}` },
+              ],
             }
           : c
       )
     );
+  };
+
+  const handleDeleteCourse = (courseId: string) => {
+    setCourses((prev) => prev.filter((c) => c.id !== courseId));
+    setDeleteDialogOpen(false);
+    setCourseToDelete(null);
+  };
+
+  const openDeleteDialog = (courseId: string) => {
+    setCourseToDelete(courseId);
+    setDeleteDialogOpen(true);
   };
 
   const findCourseBySession = (sessionId: string) => {
@@ -75,8 +102,30 @@ export default function AdminCoursesPage() {
         {courses.map((course) => (
           <Card key={course.id} className="flex flex-col">
             <CardHeader>
-              <CardTitle className="font-headline">{course.name}</CardTitle>
-              <CardDescription>{course.description}</CardDescription>
+              <div className="flex items-start justify-between">
+                <div className="flex-1">
+                  <CardTitle className="font-headline">{course.name}</CardTitle>
+                  <CardDescription>{course.description}</CardDescription>
+                </div>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="icon" className="h-8 w-8">
+                      <MoreVertical className="h-4 w-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem>Edit Course</DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      className="text-destructive"
+                      onClick={() => openDeleteDialog(course.id)}
+                    >
+                      <Trash2 className="mr-2 h-4 w-4" />
+                      Delete Course
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
             </CardHeader>
             <CardContent className="flex-1">
               <h4 className="mb-2 text-sm font-medium">Sessions</h4>
@@ -115,7 +164,11 @@ export default function AdminCoursesPage() {
                         )}
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" className="h-8 w-8">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8"
+                            >
                               <MoreVertical className="h-4 w-4" />
                             </Button>
                           </DropdownMenuTrigger>
@@ -168,6 +221,29 @@ export default function AdminCoursesPage() {
           courseName={courses.find((c) => c.id === selectedCourseId)?.name || ""}
         />
       )}
+      <AlertDialog
+        open={isDeleteDialogOpen}
+        onOpenChange={setDeleteDialogOpen}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action cannot be undone. This will permanently delete the
+              course and all of its associated sessions and transcripts.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive hover:bg-destructive/90"
+              onClick={() => courseToDelete && handleDeleteCourse(courseToDelete)}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
