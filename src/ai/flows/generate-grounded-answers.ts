@@ -23,7 +23,7 @@ const GenerateGroundedAnswerInputSchema = z.object({
 export type GenerateGroundedAnswerInput = z.infer<typeof GenerateGroundedAnswerInputSchema>;
 
 const GenerateGroundedAnswerOutputSchema = z.object({
-  answer: z.string().describe('The grounded answer to the question, with citations and timestamps.'),
+  answer: z.string().describe('The grounded answer to the question, with citations.'),
 });
 
 export type GenerateGroundedAnswerOutput = z.infer<typeof GenerateGroundedAnswerOutputSchema>;
@@ -37,7 +37,18 @@ const prompt = ai.definePrompt({
   name: 'generateGroundedAnswerPrompt',
   input: {schema: GenerateGroundedAnswerInputSchema},
   output: {schema: GenerateGroundedAnswerOutputSchema},
-  prompt: `You are a helpful tutor assistant. Please answer the following question using the provided transcript.  Include citations and timestamps from the transcript to support your answer.\n\nQuestion: {{{question}}}\n\nTranscript: {{{transcript}}}`,
+  prompt: `You are a helpful tutor assistant. Your goal is to provide clear, understandable answers to student questions based on the provided course transcript.
+
+- Answer the question conversationally, as a helpful tutor would.
+- Ground your answer in the provided transcript.
+- When you use information from the transcript, cite the source using the timestamp in [mm:ss] format.
+- DO NOT include long time ranges like (00:05:12.650 - 00:06:53.940). Only use the simple [mm:ss] citation format.
+- You can add your own explanations to make the answer as clear and helpful as possible for the student, but ensure the core information comes from the transcript.
+
+Question: {{{question}}}
+
+Transcript:
+{{{transcript}}}`,
 });
 
 const generateGroundedAnswerFlow = ai.defineFlow(
