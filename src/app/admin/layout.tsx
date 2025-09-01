@@ -42,7 +42,7 @@ export default async function AdminLayout({
     user?.email?.endsWith("@dreamcollegepath.com") && user.email_verified;
 
   if (!user) {
-    return redirect("/login");
+    return redirect("/admin/login");
   }
 
   if (!isAdmin) {
