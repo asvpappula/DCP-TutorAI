@@ -27,7 +27,7 @@ import { processNewTranscripts } from "@/ai/flows/process-new-transcripts";
 import type { Session } from "@/lib/types";
 
 const MAX_FILE_SIZE = 5000000; // 5MB
-const ACCEPTED_FILE_TYPES = ["text/plain"];
+const ACCEPTED_FILE_TYPES = ["text/plain", "text/vtt"];
 
 const formSchema = z.object({
   transcriptFile: z
@@ -39,7 +39,7 @@ const formSchema = z.object({
     )
     .refine(
       (files) => ACCEPTED_FILE_TYPES.includes(files?.[0]?.type),
-      ".txt files are accepted."
+      ".txt and .vtt files are accepted."
     ),
 });
 
@@ -112,11 +112,11 @@ export function UploadTranscriptDialog({
               name="transcriptFile"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Transcript File (.txt)</FormLabel>
+                  <FormLabel>Transcript File (.txt, .vtt)</FormLabel>
                   <FormControl>
                     <Input
                       type="file"
-                      accept=".txt"
+                      accept=".txt,.vtt"
                       onChange={(e) => field.onChange(e.target.files)}
                     />
                   </FormControl>
