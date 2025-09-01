@@ -11,8 +11,6 @@ import {
   getAuth,
   createUserWithEmailAndPassword,
   sendEmailVerification,
-  GoogleAuthProvider,
-  signInWithPopup,
 } from 'firebase/auth';
 import { app } from '@/lib/firebase';
 import { Button } from '@/components/ui/button';
@@ -46,7 +44,6 @@ export default function SignupPage() {
   const { toast } = useToast();
   const [role, setRole] = useState<Role>('student');
   const [isLoading, setIsLoading] = useState(false);
-  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
@@ -104,41 +101,6 @@ export default function SignupPage() {
       setIsLoading(false);
     }
   };
-
-  const handleGoogleSignUp = async () => {
-    setIsGoogleLoading(true);
-    const provider = new GoogleAuthProvider();
-    const auth = getAuth(app);
-    try {
-      const result = await signInWithPopup(auth, provider);
-      const user = result.user;
-      
-      if (role === 'admin' && (!user.email || !user.email.endsWith('@dreamcollegepath.com'))) {
-        await user.delete();
-        toast({
-            variant: 'destructive',
-            title: 'Admin Access Restricted',
-            description: 'Only users with a @dreamcollegepath.com email can sign up as an admin.',
-        });
-        await auth.signOut();
-      } else {
-        toast({
-          title: 'Account created!',
-          description: "You've successfully signed up with Google.",
-        });
-        router.push(role === 'admin' ? '/admin' : '/');
-      }
-    } catch (error: any) {
-       toast({
-          variant: 'destructive',
-          title: 'Google Sign-Up Failed',
-          description: 'Could not complete sign up with Google. Please try again.',
-        });
-    } finally {
-      setIsGoogleLoading(false);
-    }
-  };
-
 
   return (
     <div className="flex min-h-screen w-full flex-col items-center justify-center bg-gradient-to-br from-slate-50 to-slate-200 p-4">
@@ -311,43 +273,6 @@ export default function SignupPage() {
               Create Account
             </Button>
           </form>
-          
-          <div className="relative my-6">
-            <div className="absolute inset-0 flex items-center">
-              <span className="w-full border-t border-slate-300" />
-            </div>
-            <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-white px-2 text-slate-500">Or continue with</span>
-            </div>
-          </div>
-
-          <Button
-            variant="outline"
-            className="w-full"
-            onClick={handleGoogleSignUp}
-            disabled={isGoogleLoading}
-          >
-            {isGoogleLoading ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            ) : (
-              <svg
-                className="mr-2 h-4 w-4"
-                aria-hidden="true"
-                focusable="false"
-                data-prefix="fab"
-                data-icon="google"
-                role="img"
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 488 512"
-              >
-                <path
-                  fill="currentColor"
-                  d="M488 261.8C488 403.3 381.5 512 244 512 109.8 512 0 402.2 0 256S109.8 0 244 0c73 0 135.7 28.7 182.5 73.4l-78.6 78.6C324.7 112.3 287.5 96 244 96c-85.6 0-154.5 68.9-154.5 160s68.9 160 154.5 160c97.2 0 131.3-72.8 136.8-109.9H244V261.8h244z"
-                ></path>
-              </svg>
-            )}
-            Continue with Google
-          </Button>
 
           <p className="mt-6 text-center text-sm text-slate-600">
             Already have an account?{' '}
