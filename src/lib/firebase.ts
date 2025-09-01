@@ -8,7 +8,7 @@ const firebaseConfig = {
   "apiKey": "AIzaSyBapobtT-HIDqAr-KWBsrsSp5EsoPYl_1E",
   "authDomain": "dcp-tutorai.firebaseapp.com",
   "messagingSenderId": "568232639160",
-  "measurementId": ""
+  "measurementId": "G-5Y3B09N5P1"
 };
 
 // Initialize Firebase
