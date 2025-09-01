@@ -15,6 +15,8 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Bot, User, Send } from "lucide-react";
 import { ChatMessage } from "@/components/chat/chat-message";
 import { generateGroundedAnswer } from "@/ai/flows/generate-grounded-answers";
+import { useAuth } from "@/contexts/auth-context";
+import { useRouter } from "next/navigation";
 
 interface Message {
   role: "user" | "assistant";
@@ -31,6 +33,8 @@ const MOCK_TRANSCRIPT = `[0:01] Welcome to Introduction to Deep Computer Ponderi
 [1:02] Please read chapter 1 of 'The Pondering Brain' for our next session. It covers the history of AI philosophy.`;
 
 export default function ChatPage() {
+  const { user, loading } = useAuth();
+  const router = useRouter();
   const [messages, setMessages] = useState<Message[]>([
     {
       role: "assistant",
@@ -41,6 +45,13 @@ export default function ChatPage() {
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!loading && !user) {
+      router.push("/login");
+    }
+  }, [user, loading, router]);
+
 
   const scrollToBottom = () => {
     if (scrollAreaRef.current) {
@@ -89,6 +100,15 @@ export default function ChatPage() {
       setIsLoading(false);
     }
   };
+  
+  if (loading || !user) {
+    return (
+      <div className="flex h-full items-center justify-center">
+        <p>Loading...</p>
+      </div>
+    );
+  }
+
 
   return (
     <div className="container mx-auto h-full p-4 md:p-6">

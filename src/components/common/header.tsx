@@ -1,11 +1,25 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Logo } from "@/components/common/logo";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/contexts/auth-context";
+import { getAuth, signOut } from "firebase/auth";
+import { app } from "@/lib/firebase";
 
 export function Header() {
   const pathname = usePathname();
+  const { user, loading } = useAuth();
+  const router = useRouter();
+
+  const handleLogout = async () => {
+    const auth = getAuth(app);
+    await signOut(auth);
+    await fetch("/api/logout", { method: "POST" });
+    router.push("/login");
+  };
+
+  const isAdminPage = pathname.startsWith("/admin");
 
   return (
     <header className="border-b bg-card">
@@ -17,15 +31,20 @@ export function Header() {
           </span>
         </Link>
         <nav className="flex items-center gap-2">
-          <Button asChild variant={pathname === "/" ? "secondary" : "ghost"}>
-            <Link href="/">Student Chat</Link>
-          </Button>
-          <Button
-            asChild
-            variant={pathname.startsWith("/admin") ? "secondary" : "ghost"}
-          >
-            <Link href="/admin">Admin Dashboard</Link>
-          </Button>
+          {!loading && user && !isAdminPage && (
+            <Button asChild variant={pathname === "/" ? "secondary" : "ghost"}>
+              <Link href="/">Chat</Link>
+            </Button>
+          )}
+          {!loading && user && !isAdminPage && (
+             <Button
+             asChild
+             variant={pathname.startsWith("/admin") ? "secondary" : "ghost"}
+           >
+             <Link href="/admin">Admin Dashboard</Link>
+           </Button>
+          )}
+          {!loading && user && <Button onClick={handleLogout}>Logout</Button>}
         </nav>
       </div>
     </header>
