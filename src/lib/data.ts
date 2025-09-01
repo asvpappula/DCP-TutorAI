@@ -1,5 +1,4 @@
 import type { Course, Transcript } from "./types";
-import { mockCourses, mockTranscripts } from "./mock-data";
 
 function safeJsonParse<T>(key: string, defaultValue: T): T {
   if (typeof window === "undefined") {
@@ -15,21 +14,8 @@ function safeJsonParse<T>(key: string, defaultValue: T): T {
 }
 
 // Courses
-const getStoredCourses = (): Course[] => {
-  return safeJsonParse<Course[]>("courses", []);
-};
-
-const initializeCourses = (): Course[] => {
-  const storedCourses = getStoredCourses();
-  if (storedCourses.length === 0) {
-    saveCourses(mockCourses);
-    return mockCourses;
-  }
-  return storedCourses;
-};
-
 export const getCourses = (): Course[] => {
-  return initializeCourses();
+  return safeJsonParse<Course[]>("courses", []);
 };
 
 export const saveCourses = (courses: Course[]) => {
@@ -39,21 +25,8 @@ export const saveCourses = (courses: Course[]) => {
 };
 
 // Transcripts
-const getStoredTranscripts = (): Transcript[] => {
-    return safeJsonParse<Transcript[]>("transcripts", []);
-};
-
-const initializeTranscripts = (): Transcript[] => {
-    const storedTranscripts = getStoredTranscripts();
-    if (storedTranscripts.length === 0) {
-        saveTranscripts(mockTranscripts);
-        return mockTranscripts;
-    }
-    return storedTranscripts;
-}
-
 export const getTranscripts = (): Transcript[] => {
-    return initializeTranscripts();
+    return safeJsonParse<Transcript[]>("transcripts", []);
 }
 
 export const saveTranscripts = (transcripts: Transcript[]) => {
