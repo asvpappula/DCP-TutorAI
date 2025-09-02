@@ -75,20 +75,42 @@ To enhance the educational experience by providing every student with a personal
     *   **Local Storage:** All course and transcript data is saved in the browser's local storage.
     *   **Clear Data:** A button allows admins to clear all locally stored data to start fresh.
 
-## 5. Non-Functional Requirements
+## 5. Technical Architecture
+
+### 5.1. Frontend
+
+*   **Framework:** **Next.js 14** using the App Router for server-centric routing and rendering.
+*   **Language:** **TypeScript** for type safety and improved developer experience.
+*   **UI Library:** **React** for building the component-based user interface.
+*   **Component Toolkit:** **ShadCN/UI** provides a set of pre-built, accessible, and themeable components (e.g., Cards, Dialogs, Buttons).
+*   **Styling:** **Tailwind CSS** for utility-first styling, customized via `globals.css` to match the application's theme.
+*   **State Management:** Primarily handled by React hooks (`useState`, `useEffect`) for component-level state. Application-wide data (courses, transcripts) is managed via a simple persistence layer in `src/lib/data.ts` that uses the browser's **Local Storage**.
+*   **Key Interfaces:**
+    *   **Chat Page (`/`):** The primary student-facing interface for interacting with the AI tutor.
+    *   **Admin Dashboard (`/admin`):** A protected area for managing course content, including a status dashboard and course management pages.
+
+### 5.2. Backend & AI
+
+*   **AI Orchestration:** **Genkit**, a Google framework for building production-ready AI applications. It defines and manages the AI "flows."
+*   **Core AI Flows (`src/ai/flows`):**
+    *   `generateGroundedAnswer`: This flow is the core of the tutoring functionality. It takes a user's question and the relevant course transcript, then prompts a Large Language Model (LLM) to generate a conversational, helpful answer that is grounded in the provided text and includes citations.
+    *   `processNewTranscripts`: This flow is currently a placeholder. In a future iteration, it would handle the heavy lifting of preparing transcripts for querying, such as chunking text into smaller segments, generating embeddings, and storing them in a vector database for efficient retrieval.
+*   **Data Storage:** All course, session, and transcript data is currently stored in the user's **browser local storage**. This is simple and effective for a prototype but is not suitable for a production application with multiple users.
+*   **Deployment:** The project includes a `apphosting.yaml` file, making it ready for deployment on **Firebase App Hosting**.
+
+## 6. Non-Functional Requirements
 
 *   **Usability:** The interface for both students and admins must be simple, intuitive, and require minimal instruction.
 *   **Performance:** The chatbot should provide responses in a timely manner to maintain a conversational flow.
 *   **Browser Compatibility:** The application must function correctly on the latest versions of major web browsers (Chrome, Firefox, Safari, Edge).
 *   **Responsiveness:** The UI must be fully responsive and usable on both desktop and mobile devices.
 
-## 6. Future Scope (Potential Enhancements)
+## 7. Future Scope (Potential Enhancements)
 
-*   **Cloud Data Persistence:** Integrate with a cloud database (e.g., Firebase Firestore, Supabase) to store user and course data, allowing for a consistent experience across devices.
+*   **Cloud Data Persistence:** Integrate with a cloud database (e.g., **Firebase Firestore**, **Supabase**) to store user and course data, allowing for a consistent experience across devices.
 *   **User Authentication:** Implement distinct student and admin user accounts to secure the admin dashboard and personalize the student experience.
 *   **Advanced AI Capabilities:**
     *   **Summarization:** Add a feature for the AI to summarize entire sessions or key topics.
     *   **Quiz Generation:** Allow the AI to generate practice questions based on the course material.
 *   **Analytics Dashboard:** Provide instructors with anonymized insights into which topics students are asking about most frequently, highlighting areas of common confusion.
 *   **Multi-modal Input:** Allow students to upload images (e.g., a photo of a problem) as part of their questions.
-
