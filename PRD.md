@@ -49,31 +49,53 @@ To enhance the educational experience by providing every student with a personal
     *   Students often rely on unreliable external sources for help.
     *   She has a wealth of material (lecture transcripts, notes) but no easy way to make it interactively searchable for students.
 
-## 4. Features & Functionality
+## 4. Application & Data Flow
 
-### 4.1. Student-Facing Features (Chat Application)
+This section describes the primary user workflows and how data moves through the application.
 
-*   **P1 - Course Selection:** Students must be able to select the course they want to ask questions about from a dropdown menu.
-*   **P1 - Conversational Interface:** A clean, intuitive chat interface for students to ask questions.
-*   **P1 - AI-Powered Answers:** The AI assistant will provide answers to student questions.
-    *   **Grounding:** Answers must be grounded in the transcript content provided for the selected course.
-    *   **Citations:** Answers should include clickable citations (e.g., `[mm:ss]`) that reference the specific point in the transcript.
-    *   **Clarity:** The AI should explain concepts clearly and conversationally, acting as a helpful tutor rather than just a search engine.
-*   **P1 - Message History:** The chat history for the current session is visible in the UI.
+### 4.1. Admin Workflow (Content Management)
 
-### 4.2. Administrator-Facing Features (Admin Dashboard)
+The administrator is responsible for creating and managing the educational content that the AI tutor will use.
 
-*   **P1 - Course Management:**
-    *   **Create Course:** Admins can create new courses with a name and description.
-    *   **Delete Course:** Admins can delete existing courses with a confirmation step.
-*   **P1 - Session Management:**
-    *   **Add Session:** Within a course, admins can add named sessions (e.g., "Week 1: Introduction").
-*   **P1 - Transcript Management:**
-    *   **Upload Transcript:** Admins can upload a transcript file (`.txt`, `.vtt`) for a specific session.
-    *   **View Status:** Admins can see the status of all uploaded transcripts (e.g., "Completed").
-*   **P2 - Data Persistence & Management:**
-    *   **Local Storage:** All course and transcript data is saved in the browser's local storage.
-    *   **Clear Data:** A button allows admins to clear all locally stored data to start fresh.
+1.  **Navigate to Admin:** The admin accesses the `/admin` section.
+2.  **Course Management (`/admin/courses`):**
+    *   The admin creates a new course by providing a name and description.
+    *   The new course is saved to the browser's local storage.
+3.  **Session Management:**
+    *   Within a course, the admin adds a named session (e.g., "Week 1: Introduction to Calculus").
+    *   The session is added to the corresponding course object in local storage.
+4.  **Transcript Upload:**
+    *   The admin selects a session and uploads a `.txt` or `.vtt` transcript file.
+    *   The file content is read by the browser.
+    *   A call is made to the `processNewTranscripts` AI flow.
+        *   *(Note: This flow is currently a placeholder but simulates a backend process).*
+    *   Upon successful "processing," the transcript content and metadata are saved to local storage.
+    *   The session is updated with the new transcript's ID.
+5.  **Data Management (`/admin`):**
+    *   The admin can view the status of all uploaded transcripts.
+    *   The admin can use the "Clear All Data" button to wipe all courses and transcripts from local storage.
+
+### 4.2. Student Workflow (AI Tutoring)
+
+The student interacts with the AI tutor to get answers to their questions about a specific course.
+
+1.  **Navigate to Chat:** The student accesses the main chat page (`/`).
+2.  **Load Courses:** The application reads all available course data from local storage.
+3.  **Course Selection:**
+    *   The student selects a course from a dropdown menu.
+    *   The application identifies the selected course.
+4.  **Transcript Retrieval:**
+    *   The application gathers all transcripts associated with the sessions of the selected course.
+    *   The content of these transcripts is concatenated into a single text block to be used as context for the AI.
+5.  **Ask Question:**
+    *   The student types a question into the chat input and submits it.
+6.  **Generate Answer:**
+    *   The student's question and the retrieved course transcript are sent as input to the `generateGroundedAnswer` AI flow.
+    *   The Genkit flow sends a structured prompt to the LLM (e.g., Gemini).
+    *   The LLM generates a conversational answer, grounded in the provided transcript and including `[mm:ss]` citations.
+7.  **Display Answer:**
+    *   The AI-generated answer is returned to the frontend.
+    *   The answer is displayed in the chat interface. Citations are rendered as interactive popovers that show the relevant transcript snippet.
 
 ## 5. Technical Architecture
 
@@ -85,15 +107,12 @@ To enhance the educational experience by providing every student with a personal
 *   **Component Toolkit:** **ShadCN/UI** provides a set of pre-built, accessible, and themeable components (e.g., Cards, Dialogs, Buttons).
 *   **Styling:** **Tailwind CSS** for utility-first styling, customized via `globals.css` to match the application's theme.
 *   **State Management:** Primarily handled by React hooks (`useState`, `useEffect`) for component-level state. Application-wide data (courses, transcripts) is managed via a simple persistence layer in `src/lib/data.ts` that uses the browser's **Local Storage**.
-*   **Key Interfaces:**
-    *   **Chat Page (`/`):** The primary student-facing interface for interacting with the AI tutor.
-    *   **Admin Dashboard (`/admin`):** A protected area for managing course content, including a status dashboard and course management pages.
 
 ### 5.2. Backend & AI
 
 *   **AI Orchestration:** **Genkit**, a Google framework for building production-ready AI applications. It defines and manages the AI "flows."
 *   **Core AI Flows (`src/ai/flows`):**
-    *   `generateGroundedAnswer`: This flow is the core of the tutoring functionality. It takes a user's question and the relevant course transcript, then prompts a Large Language Model (LLM) to generate a conversational, helpful answer that is grounded in the provided text and includes citations.
+    *   `generateGroundedAnswer`: This is the core of the tutoring functionality. It takes a user's question and the relevant course transcript, then prompts an LLM to generate a conversational, helpful answer that is grounded in the provided text and includes citations.
     *   `processNewTranscripts`: This flow is currently a placeholder. In a future iteration, it would handle the heavy lifting of preparing transcripts for querying, such as chunking text into smaller segments, generating embeddings, and storing them in a vector database for efficient retrieval.
 *   **Data Storage:** All course, session, and transcript data is currently stored in the user's **browser local storage**. This is simple and effective for a prototype but is not suitable for a production application with multiple users.
 *   **Deployment:** The project includes a `apphosting.yaml` file, making it ready for deployment on **Firebase App Hosting**.
@@ -107,10 +126,11 @@ To enhance the educational experience by providing every student with a personal
 
 ## 7. Future Scope (Potential Enhancements)
 
-*   **Cloud Data Persistence:** Integrate with a cloud database (e.g., **Firebase Firestore**, **Supabase**) to store user and course data, allowing for a consistent experience across devices.
+*   **Cloud Data Persistence:** Integrate with a cloud database (e.g., **Firebase Firestore**, **Supabase**) to store user and course data, allowing for a consistent experience across devices and users.
 *   **User Authentication:** Implement distinct student and admin user accounts to secure the admin dashboard and personalize the student experience.
 *   **Advanced AI Capabilities:**
+    *   **Vector Database Integration:** Replace the placeholder `processNewTranscripts` flow with a robust implementation that chunks transcripts, generates embeddings, and stores them in a vector database (like Pinecone or Cloud SQL with pgvector). This will allow for more efficient and accurate retrieval of relevant context for the AI, especially for very large transcripts.
     *   **Summarization:** Add a feature for the AI to summarize entire sessions or key topics.
     *   **Quiz Generation:** Allow the AI to generate practice questions based on the course material.
 *   **Analytics Dashboard:** Provide instructors with anonymized insights into which topics students are asking about most frequently, highlighting areas of common confusion.
-*   **Multi-modal Input:** Allow students to upload images (e.g., a photo of a problem) as part of their questions.
+*   **Multi-modal Input:** Allow students to upload images (e.g., a photo of a diagram or a math problem) as part of their questions.
