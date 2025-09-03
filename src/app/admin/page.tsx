@@ -35,6 +35,7 @@ import {
 import { Trash2 } from "lucide-react";
 import { SmartUploadCard } from "@/components/admin/smart-upload-card";
 import { Progress } from "@/components/ui/progress";
+import { useToast } from "@/hooks/use-toast";
 
 function StatusBadge({ status, progress }: { status: Transcript["status"], progress?: number }) {
   if (status === "Completed") {
@@ -62,6 +63,7 @@ export default function AdminDashboardPage() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [transcripts, setTranscripts] = useState<Transcript[]>([]);
   const [isClearDataOpen, setClearDataOpen] = useState(false);
+  const { toast } = useToast();
 
 
   useEffect(() => {
@@ -120,8 +122,6 @@ export default function AdminDashboardPage() {
                 name: updatedTranscript.sessionName,
                 transcriptId: updatedTranscript.id,
              };
-             // We don't need to create a new ID here as we are updating in place
-             // updatedTranscript.id = `t${Date.now()}-${Math.random()}`;
              
              return {
                 ...course,
@@ -137,6 +137,14 @@ export default function AdminDashboardPage() {
 
   const handleUploadProgress = (tempId: string, progress: number) => {
     setTranscripts(prev => prev.map(t => t.id === tempId ? {...t, progress} : t));
+  }
+
+  const handleUploadComplete = (totalFiles: number, completedCount: number) => {
+    toast({
+      title: "Upload Complete",
+      description: `${completedCount} of ${totalFiles} files processed successfully.`,
+      variant: completedCount < totalFiles ? "destructive" : "default",
+    });
   }
 
 
@@ -178,6 +186,7 @@ export default function AdminDashboardPage() {
         onUploadStart={handleUploadStart}
         onSingleUploadSuccess={handleSingleUploadSuccess}
         onUploadProgress={handleUploadProgress}
+        onUploadComplete={handleUploadComplete}
         courses={courses} />
 
       <Card>
@@ -226,5 +235,3 @@ export default function AdminDashboardPage() {
     </div>
   );
 }
-
-    

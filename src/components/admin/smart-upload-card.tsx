@@ -22,9 +22,8 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { useToast } from "@/hooks/use-toast";
 import { classifyAndNameTranscript } from "@/ai/flows/classify-and-name-transcript";
-import type { Course, Session, Transcript } from "@/lib/types";
+import type { Course, Transcript } from "@/lib/types";
 import { Lightbulb, UploadCloud } from "lucide-react";
 
 const MAX_FILE_SIZE = 5000000; // 5MB
@@ -50,6 +49,7 @@ type SmartUploadCardProps = {
   onUploadStart: (pendingTranscripts: Transcript[]) => void;
   onSingleUploadSuccess: (updatedTranscript: Transcript, newCourse?: Omit<Course, 'id' | 'sessions'>) => void;
   onUploadProgress: (tempId: string, progress: number) => void;
+  onUploadComplete: (totalFiles: number, completedCount: number) => void;
 };
 
 
@@ -58,8 +58,8 @@ export function SmartUploadCard({
   onUploadStart,
   onSingleUploadSuccess,
   onUploadProgress,
+  onUploadComplete,
 }: SmartUploadCardProps) {
-  const { toast } = useToast();
   const [isUploading, setIsUploading] = useState(false);
 
   const form = useForm<z.infer<typeof formSchema>>({
@@ -136,12 +136,8 @@ export function SmartUploadCard({
 
     await Promise.all(promises);
 
-    toast({
-        title: "Upload Complete",
-        description: `${completedCount} of ${files.length} files processed successfully.`,
-        variant: completedCount < files.length ? "destructive" : "default",
-    });
-
+    onUploadComplete(files.length, completedCount);
+    
     form.reset({ transcriptFiles: [] });
     setIsUploading(false);
   }
@@ -189,5 +185,3 @@ export function SmartUploadCard({
     </Card>
   );
 }
-
-    
