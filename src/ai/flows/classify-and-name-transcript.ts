@@ -68,8 +68,28 @@ const classifyAndNameTranscriptFlow = ai.defineFlow(
     inputSchema: ClassifyAndNameTranscriptInputSchema,
     outputSchema: ClassifyAndNameTranscriptOutputSchema,
   },
-  async input => {
-    const {output} = await prompt(input);
-    return output!;
+  async (input, streamingCallback) => {
+    const maxRetries = 3;
+    let attempt = 0;
+
+    while (attempt < maxRetries) {
+      try {
+        const {output} = await prompt(input);
+        return output!;
+      } catch (error: any) {
+        attempt++;
+        if (error.message.includes('503') && attempt < maxRetries) {
+          console.log(`Attempt ${attempt} failed with 503 error. Retrying in ${attempt * 2} seconds...`);
+          await new Promise(resolve => setTimeout(resolve, attempt * 2000));
+        } else {
+          // For non-retryable errors or after the last retry, rethrow the error.
+          throw error;
+        }
+      }
+    }
+
+    // This part should not be reachable if the loop logic is correct,
+    // but returning a default or throwing an error is good practice.
+    throw new Error('Failed to process transcript after multiple retries.');
   }
 );
