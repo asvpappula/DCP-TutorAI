@@ -47,39 +47,17 @@ const formSchema = z.object({
 
 type SmartUploadCardProps = {
   courses: Course[];
-  onUploadComplete: (
-    courseId: string,
-    sessionName: string,
-    transcriptId: string,
-    transcriptContent: string
-  ) => void;
-  onNewCourseAndUploadComplete: (
-    newCourse: Omit<Course, 'id' | 'sessions'>,
-    sessionName: string,
-    transcriptId: string,
-    transcriptContent: string
-  ) => void;
-  onBatchUploadComplete: (newCourses: Course[], newTranscripts: Transcript[], courseUpdates: Record<string, Session[]>) => void;
   onUploadStart: (pendingTranscripts: Transcript[]) => void;
-  onSingleUploadSuccess: (updatedTranscript: Transcript) => void;
-};
-
-type UploadResult = {
-  status: "success" | "error";
-  courseId?: string;
-  newCourse?: Omit<Course, 'id' | 'sessions'>;
-  sessionName: string;
-  transcriptContent: string;
-  fileName: string;
-  tempId: string;
+  onSingleUploadSuccess: (updatedTranscript: Transcript, newCourse?: Omit<Course, 'id' | 'sessions'>) => void;
+  onUploadProgress: (tempId: string, progress: number) => void;
 };
 
 
 export function SmartUploadCard({
   courses,
-  onBatchUploadComplete,
   onUploadStart,
   onSingleUploadSuccess,
+  onUploadProgress,
 }: SmartUploadCardProps) {
   const { toast } = useToast();
   const [isUploading, setIsUploading] = useState(false);
@@ -99,6 +77,7 @@ export function SmartUploadCard({
       status: "Processing",
       uploadDate: new Date().toISOString().split("T")[0],
       content: "",
+      progress: 0,
     }));
 
     onUploadStart(pendingTranscripts);
@@ -109,6 +88,8 @@ export function SmartUploadCard({
       const tempId = pendingTranscripts[index].id;
       try {
         const transcriptContent = await file.text();
+        onUploadProgress(tempId, 50); // File read, now processing with AI
+
         const classification = await classifyAndNameTranscript({
           transcript: transcriptContent,
           courses: courses.map(({ id, name, description }) => ({ id, name, description })),
@@ -134,6 +115,7 @@ export function SmartUploadCard({
             status: "Completed",
             uploadDate: new Date().toISOString().split("T")[0],
             content: transcriptContent,
+            progress: 100,
         };
         
         onSingleUploadSuccess(finalTranscript, newCourseData);

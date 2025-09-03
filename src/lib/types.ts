@@ -1,3 +1,4 @@
+
 export interface Transcript {
   id: string;
   sessionName: string;
@@ -5,6 +6,7 @@ export interface Transcript {
   status: "Processing" | "Completed" | "Failed";
   uploadDate: string;
   content: string;
+  progress?: number;
 }
 
 export interface Session {

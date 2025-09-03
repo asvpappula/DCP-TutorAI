@@ -36,7 +36,7 @@ import { Trash2 } from "lucide-react";
 import { SmartUploadCard } from "@/components/admin/smart-upload-card";
 import { Progress } from "@/components/ui/progress";
 
-function StatusBadge({ status }: { status: Transcript["status"] }) {
+function StatusBadge({ status, progress }: { status: Transcript["status"], progress?: number }) {
   if (status === "Completed") {
     return (
       <Badge
@@ -50,7 +50,7 @@ function StatusBadge({ status }: { status: Transcript["status"] }) {
   if (status === "Processing") {
     return (
       <div className="flex items-center gap-2">
-         <Progress value={50} className="h-2 w-24 bg-muted animate-pulse" />
+         <Progress value={progress} className="h-2 w-24 bg-muted" />
          <span className="text-muted-foreground text-xs">Processing...</span>
       </div>
     );
@@ -120,8 +120,8 @@ export default function AdminDashboardPage() {
                 name: updatedTranscript.sessionName,
                 transcriptId: updatedTranscript.id,
              };
-             // Use a temporary ID for the transcript since we are updating it in place
-             updatedTranscript.id = `t${Date.now()}-${Math.random()}`;
+             // We don't need to create a new ID here as we are updating in place
+             // updatedTranscript.id = `t${Date.now()}-${Math.random()}`;
              
              return {
                 ...course,
@@ -133,6 +133,10 @@ export default function AdminDashboardPage() {
        saveCourses(finalCourses);
        return finalCourses;
      })
+  }
+
+  const handleUploadProgress = (tempId: string, progress: number) => {
+    setTranscripts(prev => prev.map(t => t.id === tempId ? {...t, progress} : t));
   }
 
 
@@ -173,6 +177,7 @@ export default function AdminDashboardPage() {
       <SmartUploadCard 
         onUploadStart={handleUploadStart}
         onSingleUploadSuccess={handleSingleUploadSuccess}
+        onUploadProgress={handleUploadProgress}
         courses={courses} />
 
       <Card>
@@ -210,7 +215,7 @@ export default function AdminDashboardPage() {
                   <TableCell>{transcript.sessionName}</TableCell>
                   <TableCell>{transcript.uploadDate}</TableCell>
                   <TableCell className="text-right">
-                    <StatusBadge status={transcript.status} />
+                    <StatusBadge status={transcript.status} progress={transcript.progress} />
                   </TableCell>
                 </TableRow>
               )))}
