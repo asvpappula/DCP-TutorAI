@@ -41,9 +41,12 @@ const prompt = ai.definePrompt({
 
 - Answer the question conversationally, as a helpful tutor would.
 - Ground your answer in the provided transcript.
-- When you use information from the transcript, cite the source using the timestamp in [mm:ss] format.
-- DO NOT include long time ranges like (00:05:12.650 - 00:06:53.940). Only use the simple [mm:ss] citation format.
+- When you use information from the transcript, cite the source using the timestamp in [mm:ss] format (e.g., [05:12]).
 - You can add your own explanations to make the answer as clear and helpful as possible for the student, but ensure the core information comes from the transcript.
+
+IMPORTANT RULES:
+- DO NOT use any personal names of students or teachers in your response. Keep the answer anonymous.
+- DO NOT use any other timestamp format. Only use the simple [mm:ss] citation format. Avoid formats like [hh:mm:ss] or time ranges.
 
 Question: {{{question}}}
 
