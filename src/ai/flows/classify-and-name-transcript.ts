@@ -54,7 +54,7 @@ const prompt = ai.definePrompt({
     Please perform the following actions:
     1.  **Analyze the Transcript:** Read the transcript carefully to understand its main topics and keywords (e.g., "Trigonometry", "Quadratic Equations", "US History").
     2.  **Match to Existing Course:** Compare the transcript's content to the provided list of courses. If the topics in the transcript are a strong match for an existing course's name and description, set the 'courseId' to the ID of that course.
-    3.  **Propose a New Course:** If the transcript's topics are substantially different from all existing courses, you must propose a new course. Leave 'courseId' as null and instead provide a 'newCourseName' and a concise 'newCourseDescription'. For example, if the transcript is about "The Civil War" and the only existing course is "Calculus I", you should propose a new course named "American History".
+    3.  **Propose a New Course:** If the transcript's topics are substantially different from all existing courses, you MUST propose a new course. Leave 'courseId' as null and instead provide a 'newCourseName' and a concise 'newCourseDescription'. For example, if the transcript is about "The Civil War" and the only existing course is "Calculus I", you should propose a new course named "American History".
     4.  **Generate Session Name:** Regardless of the course decision, create a concise and descriptive name for this specific session based on its content. For example, if the transcript discusses factoring polynomials, a good session name would be "Factoring Polynomials".
     
     Return your answer in the specified JSON format.
