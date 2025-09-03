@@ -59,7 +59,9 @@ type SmartUploadCardProps = {
     transcriptId: string,
     transcriptContent: string
   ) => void;
-  onBatchUploadComplete: (newCourses: Course[], newTranscripts: Transcript[]) => void;
+  onBatchUploadComplete: (newCourses: Course[], newTranscripts: Transcript[], courseUpdates: Record<string, Session[]>) => void;
+  onUploadStart: (pendingTranscripts: Transcript[]) => void;
+  onSingleUploadSuccess: (updatedTranscript: Transcript) => void;
 };
 
 type UploadResult = {
@@ -69,14 +71,15 @@ type UploadResult = {
   sessionName: string;
   transcriptContent: string;
   fileName: string;
+  tempId: string;
 };
 
 
 export function SmartUploadCard({
   courses,
-  onUploadComplete,
-  onNewCourseAndUploadComplete,
   onBatchUploadComplete,
+  onUploadStart,
+  onSingleUploadSuccess,
 }: SmartUploadCardProps) {
   const { toast } = useToast();
   const [isUploading, setIsUploading] = useState(false);
@@ -89,106 +92,72 @@ export function SmartUploadCard({
     setIsUploading(true);
     const files = Array.from(values.transcriptFiles as FileList);
 
-    toast({
-      title: "Starting Upload...",
-      description: `Uploading and processing ${files.length} file(s).`,
-    });
+    const pendingTranscripts: Transcript[] = files.map(file => ({
+      id: `temp-${file.name}-${Date.now()}`,
+      courseName: "Pending...",
+      sessionName: file.name,
+      status: "Processing",
+      uploadDate: new Date().toISOString().split("T")[0],
+      content: "",
+    }));
 
-    const results: UploadResult[] = await Promise.all(
-      files.map(async (file) => {
-        try {
-          const transcriptContent = await file.text();
-          const classification = await classifyAndNameTranscript({
-            transcript: transcriptContent,
-            courses: courses.map(({ id, name, description }) => ({ id, name, description })),
-          });
+    onUploadStart(pendingTranscripts);
 
-          if (classification.courseId) {
-            return {
-              status: "success",
-              courseId: classification.courseId,
-              sessionName: classification.sessionName,
-              transcriptContent,
-              fileName: file.name,
-            };
-          } else if (classification.newCourseName && classification.newCourseDescription) {
-            return {
-              status: "success",
-              newCourse: {
-                name: classification.newCourseName,
-                description: classification.newCourseDescription,
-              },
-              sessionName: classification.sessionName,
-              transcriptContent,
-              fileName: file.name,
-            };
-          } else {
-            throw new Error("AI could not classify the transcript.");
-          }
-        } catch (error) {
-          console.error(`Failed to process file ${file.name}:`, error);
-          return {
-            status: "error",
-            sessionName: "", // These fields are placeholders for the error case
-            transcriptContent: "",
-            fileName: file.name,
-          };
-        }
-      })
-    );
+    let completedCount = 0;
 
-    const successfulUploads = results.filter((r) => r.status === 'success');
-    const failedUploads = results.filter((r) => r.status === 'error');
-
-    if (successfulUploads.length > 0) {
-      const newTranscripts: Transcript[] = [];
-      const newCourses: Course[] = [];
-      const courseUpdates: Record<string, Session[]> = {}; // courseId -> new sessions
-
-      successfulUploads.forEach(result => {
-        let courseId = result.courseId;
-        const transcriptId = `t${Date.now()}-${Math.random()}`;
-        const newSession: Session = { id: `s${Date.now()}-${Math.random()}`, name: result.sessionName, transcriptId };
-        
-        let courseName = "";
-
-        // Handle case where a new course needs to be created
-        if (result.newCourse) {
-          const newCourse: Course = {
-            ...result.newCourse,
-            id: `c${Date.now()}-${Math.random()}`,
-            sessions: [newSession],
-          };
-          newCourses.push(newCourse);
-          courseId = newCourse.id;
-          courseName = newCourse.name;
-        } else if (courseId) {
-            // Handle case where session is added to existing course
-            if (!courseUpdates[courseId]) {
-                courseUpdates[courseId] = [];
-            }
-            courseUpdates[courseId].push(newSession);
-            courseName = courses.find(c => c.id === courseId)?.name || 'Unknown Course';
-        }
-        
-        // Create the new transcript
-        newTranscripts.push({
-          id: transcriptId,
-          courseName: courseName,
-          sessionName: result.sessionName,
-          status: "Completed",
-          uploadDate: new Date().toISOString().split("T")[0],
-          content: result.transcriptContent,
+    const promises = files.map(async (file, index) => {
+      const tempId = pendingTranscripts[index].id;
+      try {
+        const transcriptContent = await file.text();
+        const classification = await classifyAndNameTranscript({
+          transcript: transcriptContent,
+          courses: courses.map(({ id, name, description }) => ({ id, name, description })),
         });
 
-      });
-      onBatchUploadComplete(newCourses, newTranscripts, courseUpdates);
-    }
-    
+        let courseId = classification.courseId;
+        let courseName = "";
+        let newCourseData: Omit<Course, 'id' | 'sessions'> | undefined;
+
+        if (courseId) {
+            courseName = courses.find(c => c.id === courseId)?.name || 'Unknown Course';
+        } else if (classification.newCourseName && classification.newCourseDescription) {
+            courseName = classification.newCourseName;
+            newCourseData = { name: classification.newCourseName, description: classification.newCourseDescription };
+        } else {
+            throw new Error("AI could not classify the transcript.");
+        }
+        
+        const finalTranscript: Transcript = {
+            id: tempId, // Keep tempId to match the placeholder
+            courseName: courseName,
+            sessionName: classification.sessionName,
+            status: "Completed",
+            uploadDate: new Date().toISOString().split("T")[0],
+            content: transcriptContent,
+        };
+        
+        onSingleUploadSuccess(finalTranscript, newCourseData);
+        completedCount++;
+
+      } catch (error) {
+        console.error(`Failed to process file ${file.name}:`, error);
+        onSingleUploadSuccess({
+          id: tempId,
+          courseName: "Error",
+          sessionName: file.name,
+          status: "Failed",
+          uploadDate: new Date().toISOString().split("T")[0],
+          content: "",
+        });
+      }
+    });
+
+    await Promise.all(promises);
+
     toast({
         title: "Upload Complete",
-        description: `${successfulUploads.length} files processed successfully, ${failedUploads.length} files failed.`,
-        variant: failedUploads.length > 0 ? "destructive" : "default",
+        description: `${completedCount} of ${files.length} files processed successfully.`,
+        variant: completedCount < files.length ? "destructive" : "default",
     });
 
     form.reset({ transcriptFiles: [] });
@@ -238,3 +207,5 @@ export function SmartUploadCard({
     </Card>
   );
 }
+
+    

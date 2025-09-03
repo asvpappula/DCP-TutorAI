@@ -34,6 +34,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Trash2 } from "lucide-react";
 import { SmartUploadCard } from "@/components/admin/smart-upload-card";
+import { Progress } from "@/components/ui/progress";
 
 function StatusBadge({ status }: { status: Transcript["status"] }) {
   if (status === "Completed") {
@@ -48,12 +49,10 @@ function StatusBadge({ status }: { status: Transcript["status"] }) {
   }
   if (status === "Processing") {
     return (
-      <Badge
-        variant="outline"
-        className="border-[hsl(var(--chart-1))] text-[hsl(var(--chart-1))]"
-      >
-        Processing
-      </Badge>
+      <div className="flex items-center gap-2">
+         <Progress value={50} className="h-2 w-24 bg-muted animate-pulse" />
+         <span className="text-muted-foreground text-xs">Processing...</span>
+      </div>
     );
   }
   return <Badge variant="destructive">Failed</Badge>;
@@ -78,99 +77,62 @@ export default function AdminDashboardPage() {
     setClearDataOpen(false);
   };
 
-  const handleBatchUploadComplete = (
-    newCourses: Course[],
-    newTranscripts: Transcript[],
-    courseUpdates: Record<string, Session[]>
+  const handleUploadStart = (pendingTranscripts: Transcript[]) => {
+     setTranscripts(prev => [...pendingTranscripts, ...prev]);
+  }
+
+  const handleSingleUploadSuccess = (
+    updatedTranscript: Transcript,
+    newCourseData?: Omit<Course, 'id' | 'sessions'>
   ) => {
-    setCourses(prevCourses => {
-      const updatedCourses = prevCourses.map(course => {
-        if (courseUpdates[course.id]) {
-          return {
-            ...course,
-            sessions: [...course.sessions, ...courseUpdates[course.id]],
-          };
-        }
-        return course;
-      });
-      const finalCourses = [...updatedCourses, ...newCourses];
-      saveCourses(finalCourses);
-      return finalCourses;
-    });
+     let associatedCourseId: string | undefined;
+     let courseWasCreated = false;
 
-    setTranscripts(prevTranscripts => {
-      const finalTranscripts = [...prevTranscripts, ...newTranscripts];
-      saveTranscripts(finalTranscripts);
-      return finalTranscripts;
-    });
-  };
+      // If a new course needs to be created
+     if (newCourseData && !courses.some(c => c.name === newCourseData.name)) {
+        const newCourse: Course = {
+            ...newCourseData,
+            id: `c${Date.now()}-${Math.random()}`,
+            sessions: [],
+        };
+        associatedCourseId = newCourse.id;
+        setCourses(prev => {
+          const newCourses = [...prev, newCourse];
+          saveCourses(newCourses);
+          return newCourses;
+        });
+        courseWasCreated = true;
+     }
 
-  const handleSmartUploadComplete = (
-    courseId: string,
-    sessionName: string,
-    transcriptId: string,
-    transcriptContent: string
-  ) => {
-    // This function is kept for compatibility but the batch one is preferred for multi-upload
-    const courseName = courses.find((c) => c.id === courseId)?.name || "Unknown Course";
-    const newTranscript: Transcript = {
-      id: transcriptId,
-      courseName,
-      sessionName,
-      status: "Completed",
-      uploadDate: new Date().toISOString().split("T")[0],
-      content: transcriptContent,
-    };
-    const updatedTranscripts = [...transcripts, newTranscript];
-    setTranscripts(updatedTranscripts);
-    saveTranscripts(updatedTranscripts);
+     setTranscripts(prevTranscripts => {
+        const newTranscripts = prevTranscripts.map(t => t.id === updatedTranscript.id ? updatedTranscript : t);
+        saveTranscripts(newTranscripts);
+        return newTranscripts;
+     });
 
-    // 2. Create the new session and add it to the correct course
-    const newSession = { id: `s${Date.now()}`, name: sessionName, transcriptId };
-    const updatedCourses = courses.map((c) =>
-      c.id === courseId
-        ? {
-            ...c,
-            sessions: [...c.sessions, newSession],
-          }
-        : c
-    );
-    setCourses(updatedCourses);
-    saveCourses(updatedCourses);
-  };
-
-  const handleNewCourseAndUploadComplete = (
-    newCourseData: Omit<Course, 'id' | 'sessions'>,
-    sessionName: string,
-    transcriptId: string,
-    transcriptContent: string
-  ) => {
-    // This function is kept for compatibility but the batch one is preferred for multi-upload
-    const newCourse: Course = {
-      ...newCourseData,
-      id: `c${Date.now()}`,
-      sessions: [],
-    }
-
-    const newTranscript: Transcript = {
-      id: transcriptId,
-      courseName: newCourse.name,
-      sessionName,
-      status: "Completed",
-      uploadDate: new Date().toISOString().split("T")[0],
-      content: transcriptContent,
-    };
-
-    const newSession = { id: `s${Date.now()}`, name: sessionName, transcriptId };
-    newCourse.sessions.push(newSession);
-
-    const updatedCourses = [...courses, newCourse];
-    setCourses(updatedCourses);
-    saveCourses(updatedCourses);
-
-    const updatedTranscripts = [...transcripts, newTranscript];
-    setTranscripts(updatedTranscripts);
-    saveTranscripts(updatedTranscripts);
+     // Add the session to the course
+     setCourses(prevCourses => {
+       const finalCourses = prevCourses.map(course => {
+           // Find the course this transcript belongs to, either by name or by the new ID.
+           if ((!courseWasCreated && course.name === updatedTranscript.courseName) || course.id === associatedCourseId) {
+             const newSession: Session = {
+                id: `s${Date.now()}-${Math.random()}`,
+                name: updatedTranscript.sessionName,
+                transcriptId: updatedTranscript.id,
+             };
+             // Use a temporary ID for the transcript since we are updating it in place
+             updatedTranscript.id = `t${Date.now()}-${Math.random()}`;
+             
+             return {
+                ...course,
+                sessions: [...course.sessions, newSession],
+             }
+           }
+           return course;
+       });
+       saveCourses(finalCourses);
+       return finalCourses;
+     })
   }
 
 
@@ -209,9 +171,8 @@ export default function AdminDashboardPage() {
         </div>
 
       <SmartUploadCard 
-        onUploadComplete={handleSmartUploadComplete} 
-        onNewCourseAndUploadComplete={handleNewCourseAndUploadComplete}
-        onBatchUploadComplete={handleBatchUploadComplete}
+        onUploadStart={handleUploadStart}
+        onSingleUploadSuccess={handleSingleUploadSuccess}
         courses={courses} />
 
       <Card>
@@ -260,3 +221,5 @@ export default function AdminDashboardPage() {
     </div>
   );
 }
+
+    
