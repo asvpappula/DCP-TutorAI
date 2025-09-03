@@ -71,11 +71,23 @@ export default function AdminDashboardPage() {
     setTranscripts(getTranscripts());
   }, []);
 
-  const handleClearData = () => {
-    saveCourses([]);
+  const handleClearTranscripts = () => {
+    // Clear all transcripts
     saveTranscripts([]);
     setTranscripts([]);
-    setCourses([]);
+
+    // Go through existing courses and remove transcript associations
+    const updatedCourses = courses.map(course => {
+      return {
+        ...course,
+        sessions: course.sessions.map(session => {
+          const { transcriptId, ...rest } = session;
+          return rest;
+        })
+      };
+    });
+    saveCourses(updatedCourses);
+    setCourses(updatedCourses);
     setClearDataOpen(false);
   };
 
@@ -158,7 +170,7 @@ export default function AdminDashboardPage() {
             <AlertDialogTrigger asChild>
                <Button variant="destructive">
                 <Trash2 className="mr-2 h-4 w-4" />
-                Clear All Data
+                Clear All Transcripts
               </Button>
             </AlertDialogTrigger>
             <AlertDialogContent>
@@ -166,16 +178,16 @@ export default function AdminDashboardPage() {
                 <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
                 <AlertDialogDescription>
                   This action cannot be undone. This will permanently delete all
-                  courses and transcripts from your local browser storage.
+                  transcripts and disassociate them from your courses. Your courses will not be deleted.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>Cancel</AlertDialogCancel>
                 <AlertDialogAction
                    className="bg-destructive hover:bg-destructive/90"
-                  onClick={handleClearData}
+                  onClick={handleClearTranscripts}
                 >
-                  Delete All Data
+                  Clear Transcripts
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
