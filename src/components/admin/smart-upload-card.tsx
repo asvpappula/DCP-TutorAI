@@ -34,11 +34,11 @@ const formSchema = z.object({
     .any()
     .refine((files) => files?.length > 0, "At least one transcript file is required.")
     .refine(
-      (files) => Array.from(files).every((file: any) => file.size <= MAX_FILE_SIZE),
+      (files) => !files || Array.from(files).every((file: any) => file.size <= MAX_FILE_SIZE),
       `Max file size for each file is 5MB.`
     )
     .refine(
-      (files) => Array.from(files).every((file: any) => ACCEPTED_FILE_TYPES.includes(file.type)),
+      (files) => !files || Array.from(files).every((file: any) => ACCEPTED_FILE_TYPES.includes(file.type)),
       "Only .txt and .vtt files are accepted."
     ),
 });
@@ -64,6 +64,9 @@ export function SmartUploadCard({
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
+    defaultValues: {
+        transcriptFiles: undefined,
+    }
   });
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
@@ -138,7 +141,7 @@ export function SmartUploadCard({
 
     onUploadComplete(files.length, completedCount);
     
-    form.reset({ transcriptFiles: [] });
+    form.reset({ transcriptFiles: undefined });
     setIsUploading(false);
   }
 
