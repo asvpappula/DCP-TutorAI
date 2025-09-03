@@ -41,13 +41,16 @@ export default function AdminCoursesPage() {
   const [isAddSessionOpen, setAddSessionOpen] = useState(false);
   const [isUploadOpen, setUploadOpen] = useState(false);
   const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
-  const [selectedSession, setSelectedSession] = useState<Session | null>(null);
-  const [isDeleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [isCourseDeleteDialogOpen, setCourseDeleteDialogOpen] = useState(false);
   const [courseToDelete, setCourseToDelete] = useState<string | null>(null);
   const [sessionToUpload, setSessionToUpload] = useState<{
     session: Session;
     courseName: string;
   } | null>(null);
+
+  const [isSessionDeleteDialogOpen, setSessionDeleteDialogOpen] = useState(false);
+  const [sessionToDelete, setSessionToDelete] = useState<{courseId: string; sessionId: string} | null>(null);
+
 
   useEffect(() => {
     setCourses(getCourses());
@@ -116,14 +119,47 @@ export default function AdminCoursesPage() {
   };
 
   const handleDeleteCourse = (courseId: string) => {
+    // Also delete associated transcripts
+    const course = courses.find((c) => c.id === courseId);
+    if (course) {
+      const transcriptIdsToDelete = new Set(course.sessions.map(s => s.transcriptId));
+      updateTranscripts(transcripts.filter(t => !transcriptIdsToDelete.has(t.id)));
+    }
     updateCourses(courses.filter((c) => c.id !== courseId));
-    setDeleteDialogOpen(false);
+    setCourseDeleteDialogOpen(false);
     setCourseToDelete(null);
   };
 
-  const openDeleteDialog = (courseId: string) => {
+  const openCourseDeleteDialog = (courseId: string) => {
     setCourseToDelete(courseId);
-    setDeleteDialogOpen(true);
+    setCourseDeleteDialogOpen(true);
+  };
+
+  const handleDeleteSession = (courseId: string, sessionId: string) => {
+    let transcriptIdToDelete: string | undefined;
+    const updatedCourses = courses.map(course => {
+      if (course.id === courseId) {
+        const sessionToDelete = course.sessions.find(s => s.id === sessionId);
+        transcriptIdToDelete = sessionToDelete?.transcriptId;
+        return {
+          ...course,
+          sessions: course.sessions.filter(s => s.id !== sessionId)
+        };
+      }
+      return course;
+    });
+
+    if (transcriptIdToDelete) {
+      updateTranscripts(transcripts.filter(t => t.id !== transcriptIdToDelete));
+    }
+    updateCourses(updatedCourses);
+    setSessionDeleteDialogOpen(false);
+    setSessionToDelete(null);
+  };
+
+  const openSessionDeleteDialog = (courseId: string, sessionId: string) => {
+    setSessionToDelete({ courseId, sessionId });
+    setSessionDeleteDialogOpen(true);
   };
 
   return (
@@ -161,7 +197,7 @@ export default function AdminCoursesPage() {
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
                       className="text-destructive"
-                      onClick={() => openDeleteDialog(course.id)}
+                      onClick={() => openCourseDeleteDialog(course.id)}
                     >
                       <Trash2 className="mr-2 h-4 w-4" />
                       Delete Course
@@ -215,7 +251,11 @@ export default function AdminCoursesPage() {
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
                             <DropdownMenuItem>Edit Session</DropdownMenuItem>
-                            <DropdownMenuItem className="text-destructive">
+                            <DropdownMenuItem 
+                              className="text-destructive"
+                              onClick={() => openSessionDeleteDialog(course.id, session.id)}
+                            >
+                               <Trash2 className="mr-2 h-4 w-4" />
                               Delete Session
                             </DropdownMenuItem>
                           </DropdownMenuContent>
@@ -269,8 +309,8 @@ export default function AdminCoursesPage() {
         />
       )}
       <AlertDialog
-        open={isDeleteDialogOpen}
-        onOpenChange={setDeleteDialogOpen}
+        open={isCourseDeleteDialogOpen}
+        onOpenChange={setCourseDeleteDialogOpen}
       >
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -291,6 +331,31 @@ export default function AdminCoursesPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      
+      <AlertDialog
+        open={isSessionDeleteDialogOpen}
+        onOpenChange={setSessionDeleteDialogOpen}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action cannot be undone. This will permanently delete the
+              session and its associated transcript.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive hover:bg-destructive/90"
+              onClick={() => sessionToDelete && handleDeleteSession(sessionToDelete.courseId, sessionToDelete.sessionId)}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
     </div>
   );
 }
