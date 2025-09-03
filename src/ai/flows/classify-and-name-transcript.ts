@@ -14,14 +14,14 @@ const CourseSchema = z.object({
     description: z.string(),
 });
 
-export const ClassifyAndNameTranscriptInputSchema = z.object({
+const ClassifyAndNameTranscriptInputSchema = z.object({
   transcript: z.string().describe('The full content of the transcript to classify.'),
   courses: z.array(CourseSchema).describe('The list of available courses to classify the transcript into.'),
 });
 export type ClassifyAndNameTranscriptInput = z.infer<typeof ClassifyAndNameTranscriptInputSchema>;
 
 
-export const ClassifyAndNameTranscriptOutputSchema = z.object({
+const ClassifyAndNameTranscriptOutputSchema = z.object({
   courseId: z.string().optional().describe('The ID of the course that best matches the transcript content. If no suitable course is found, this will be null.'),
   newCourseName: z.string().optional().describe('The suggested name for a new course if no existing course is a good match.'),
   newCourseDescription: z.string().optional().describe('A brief description for the new course.'),
