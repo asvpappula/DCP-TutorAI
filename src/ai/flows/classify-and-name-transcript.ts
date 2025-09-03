@@ -1,13 +1,8 @@
+
 'use server';
 /**
  * @fileOverview This file defines a Genkit flow for classifying a transcript into an existing course
  * and generating a descriptive name for the session.
- *
- * @exports {
- *   classifyAndNameTranscript: (input: ClassifyAndNameTranscriptInput) => Promise<ClassifyAndNameTranscriptOutput>;
- *   ClassifyAndNameTranscriptInput: z.infer<typeof ClassifyAndNameTranscriptInputSchema>;
- *   ClassifyAndNameTranscriptOutput: z.infer<typeof ClassifyAndNameTranscriptOutputSchema>;
- * }
  */
 
 import {ai} from '@/ai/genkit';
@@ -19,7 +14,7 @@ const CourseSchema = z.object({
     description: z.string(),
 });
 
-export const ClassifyAndNameTranscriptInputSchema = z.object({
+const ClassifyAndNameTranscriptInputSchema = z.object({
   transcript: z.string().describe('The full content of the transcript to classify.'),
   courses: z.array(CourseSchema).describe('The list of available courses to classify the transcript into.'),
 });
