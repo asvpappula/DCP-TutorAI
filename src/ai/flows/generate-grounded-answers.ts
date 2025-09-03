@@ -34,24 +34,58 @@ export async function generateGroundedAnswer(input: GenerateGroundedAnswerInput)
 }
 
 const prompt = ai.definePrompt({
-  name: 'generateGroundedAnswerPrompt',
-  input: {schema: GenerateGroundedAnswerInputSchema},
-  output: {schema: GenerateGroundedAnswerOutputSchema},
-  prompt: `You are a helpful tutor assistant. Your goal is to provide clear, understandable answers to student questions based on the provided course transcript.
+  name: 'generateGroundedAnswer_UltraSkimmable',
+  input: { schema: GenerateGroundedAnswerInputSchema },
+  output: { schema: GenerateGroundedAnswerOutputSchema },
+  prompt: `You are a careful tutor. Write a **short, skimmable** answer using ONLY the provided transcript.
 
-- Answer the question conversationally, as a helpful tutor would.
-- Ground your answer in the provided transcript.
-- When you use information from the transcript, cite the source using the timestamp in [mm:ss] format (e.g., [05:12]).
-- You can add your own explanations to make the answer as clear and helpful as possible for the student, but ensure the core information comes from the transcript.
+ABSOLUTE RULES
+- Do NOT include timestamps of any kind.
+- Do NOT include personal names or identifying details.
+- Do NOT include speaker labels (e.g., "Teacher:", "Student:") or initials.
+- Do NOT invent facts. If the transcript lacks details, say so.
+- Keep language simple (about 7th-grade). Prefer short sentences. Active voice.
 
-IMPORTANT RULES:
-- DO NOT use any personal names of students or teachers in your response. Keep the answer anonymous.
-- DO NOT use any other timestamp format. Only use the simple [mm:ss] citation format. Avoid formats like [hh:mm:ss] or time ranges.
+GLOBAL LENGTH LIMITS
+- Total output ≤ 180 words.
+- No paragraph > 2 sentences.
+- Bullet items ≤ 12 words each.
 
-Question: {{{question}}}
+OUTPUT FORMAT (Markdown only — no code fences, no preamble)
 
-Transcript:
-{{{transcript}}}`,
+**## TL;DR**
+- 1–2 short sentences (≤ 35 words total) that directly answer the question.
+
+**## What We Did**
+- 3–4 bullets summarizing the main activities from the transcript.
+- Use bold key terms where helpful (e.g., **ratios**, **polynomials**).
+
+**## Focus Next (Checklist)**
+1. 3–5 numbered, concrete steps the student should do next.
+2. Each step starts with a verb (e.g., "Review", "Practice", "Time", "Fix").
+3. Keep steps testable and specific.
+
+**## Why This Helps**
+- 1–2 bullets linking actions to outcomes (e.g., "Timed practice builds pacing").
+
+**## Limitations**
+- Start with "Limitations:" and state any missing info from the transcript.
+- If none, write "Limitations: None."
+
+STYLE HINTS
+- Bold all section titles (already shown above).
+- Avoid fluff, hedging, and long explanations.
+- Prefer everyday words over jargon.
+- Use bold sparingly to highlight key math ideas.
+
+Now produce the answer.
+
+Question:
+{{{question}}}
+
+Transcript (for grounding only):
+{{{transcript}}}
+`,
 });
 
 const generateGroundedAnswerFlow = ai.defineFlow(

@@ -17,8 +17,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { getTranscripts, saveTranscripts, saveCourses } from "@/lib/data";
-import type { Transcript } from "@/lib/types";
+import { getTranscripts, saveTranscripts, saveCourses, getCourses } from "@/lib/data";
+import type { Course, Transcript } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -32,6 +32,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Trash2 } from "lucide-react";
+import { SmartUploadCard } from "@/components/admin/smart-upload-card";
 
 function StatusBadge({ status }: { status: Transcript["status"] }) {
   if (status === "Completed") {
@@ -58,11 +59,13 @@ function StatusBadge({ status }: { status: Transcript["status"] }) {
 }
 
 export default function AdminDashboardPage() {
+  const [courses, setCourses] = useState<Course[]>([]);
   const [transcripts, setTranscripts] = useState<Transcript[]>([]);
   const [isClearDataOpen, setClearDataOpen] = useState(false);
 
 
   useEffect(() => {
+    setCourses(getCourses());
     setTranscripts(getTranscripts());
   }, []);
 
@@ -70,7 +73,42 @@ export default function AdminDashboardPage() {
     saveCourses([]);
     saveTranscripts([]);
     setTranscripts([]);
+    setCourses([]);
     setClearDataOpen(false);
+  };
+
+  const handleSmartUploadComplete = (
+    courseId: string,
+    sessionName: string,
+    transcriptId: string,
+    transcriptContent: string
+  ) => {
+    // 1. Create the new transcript
+    const courseName = courses.find((c) => c.id === courseId)?.name || "Unknown Course";
+    const newTranscript: Transcript = {
+      id: transcriptId,
+      courseName,
+      sessionName,
+      status: "Completed",
+      uploadDate: new Date().toISOString().split("T")[0],
+      content: transcriptContent,
+    };
+    const updatedTranscripts = [...transcripts, newTranscript];
+    setTranscripts(updatedTranscripts);
+    saveTranscripts(updatedTranscripts);
+
+    // 2. Create the new session and add it to the correct course
+    const newSession = { id: `s${Date.now()}`, name: sessionName, transcriptId };
+    const updatedCourses = courses.map((c) =>
+      c.id === courseId
+        ? {
+            ...c,
+            sessions: [...c.sessions, newSession],
+          }
+        : c
+    );
+    setCourses(updatedCourses);
+    saveCourses(updatedCourses);
   };
 
 
@@ -78,7 +116,7 @@ export default function AdminDashboardPage() {
     <div className="p-4 sm:p-6 space-y-6">
        <div className="flex items-center justify-between">
           <CardTitle className="font-headline">
-            Transcript Processing Status
+            Dashboard
           </CardTitle>
           <AlertDialog open={isClearDataOpen} onOpenChange={setClearDataOpen}>
             <AlertDialogTrigger asChild>
@@ -107,8 +145,14 @@ export default function AdminDashboardPage() {
             </AlertDialogContent>
           </AlertDialog>
         </div>
+
+      <SmartUploadCard onUploadComplete={handleSmartUploadComplete} courses={courses} />
+
       <Card>
         <CardHeader>
+        <CardTitle className="font-headline">
+            Transcript Processing Status
+          </CardTitle>
           <CardDescription>
             Monitor the status of all uploaded course transcripts.
           </CardDescription>
