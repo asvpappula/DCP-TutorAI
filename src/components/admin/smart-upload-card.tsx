@@ -31,18 +31,19 @@ const MAX_FILE_SIZE = 5000000; // 5MB
 const ACCEPTED_FILE_TYPES = ["text/plain", "text/vtt"];
 
 const formSchema = z.object({
-  transcriptFile: z
+  transcriptFiles: z
     .any()
-    .refine((files) => files?.length == 1, "Transcript file is required.")
+    .refine((files) => files?.length > 0, "At least one transcript file is required.")
     .refine(
-      (files) => files?.[0]?.size <= MAX_FILE_SIZE,
-      `Max file size is 5MB.`
+      (files) => Array.from(files).every((file: any) => file.size <= MAX_FILE_SIZE),
+      `Max file size for each file is 5MB.`
     )
     .refine(
-      (files) => ACCEPTED_FILE_TYPES.includes(files?.[0]?.type),
-      ".txt and .vtt files are accepted."
+      (files) => Array.from(files).every((file: any) => ACCEPTED_FILE_TYPES.includes(file.type)),
+      "Only .txt and .vtt files are accepted."
     ),
 });
+
 
 type SmartUploadCardProps = {
   courses: Course[];
@@ -74,61 +75,63 @@ export function SmartUploadCard({
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
     setIsUploading(true);
-    const file = values.transcriptFile[0];
-    const transcriptContent = await file.text();
+    const files = Array.from(values.transcriptFiles as FileList);
+    let successCount = 0;
+    let errorCount = 0;
 
-    try {
-      const result = await classifyAndNameTranscript({
-        transcript: transcriptContent,
-        courses: courses.map(({ id, name, description }) => ({ id, name, description })),
-      });
+    toast({
+        title: "Starting Upload...",
+        description: `Uploading and processing ${files.length} files.`,
+    });
 
-      const transcriptId = `t${Date.now()}`;
 
-      if (result.courseId) {
-        // Scenario 1: Add to existing course
-        toast({
-          title: "Classification Successful",
-          description: `Transcript assigned to existing course. Session named "${result.sessionName}".`,
-        });
-        onUploadComplete(
-          result.courseId,
-          result.sessionName,
-          transcriptId,
-          transcriptContent
-        );
-      } else if (result.newCourseName && result.newCourseDescription) {
-        // Scenario 2: Create a new course
-         toast({
-          title: "New Course Created",
-          description: `Created course "${result.newCourseName}" and added session "${result.sessionName}".`,
-        });
-        const newCourse = {
-          name: result.newCourseName,
-          description: result.newCourseDescription
-        };
-        onNewCourseAndUploadComplete(
-          newCourse,
-          result.sessionName,
-          transcriptId,
-          transcriptContent
-        )
-      } else {
-         throw new Error("AI could not classify the transcript or suggest a new course.");
-      }
-      form.reset();
-    } catch (error) {
-      toast({
-        variant: "destructive",
-        title: "Upload Failed",
-        description:
-          error instanceof Error
-            ? error.message
-            : "An unknown error occurred.",
-      });
-    } finally {
-      setIsUploading(false);
+    for (const file of files) {
+        try {
+            const transcriptContent = await file.text();
+            const result = await classifyAndNameTranscript({
+                transcript: transcriptContent,
+                courses: courses.map(({ id, name, description }) => ({ id, name, description })),
+            });
+    
+            const transcriptId = `t${Date.now()}-${Math.random()}`;
+    
+            if (result.courseId) {
+                onUploadComplete(
+                    result.courseId,
+                    result.sessionName,
+                    transcriptId,
+                    transcriptContent
+                );
+            } else if (result.newCourseName && result.newCourseDescription) {
+                const newCourse = {
+                    name: result.newCourseName,
+                    description: result.newCourseDescription
+                };
+                onNewCourseAndUploadComplete(
+                    newCourse,
+                    result.sessionName,
+                    transcriptId,
+                    transcriptContent
+                )
+            } else {
+                throw new Error("AI could not classify the transcript or suggest a new course.");
+            }
+            successCount++;
+        } catch (error) {
+            console.error(`Failed to process file ${file.name}:`, error)
+            errorCount++;
+        }
     }
+
+
+    toast({
+        title: "Upload Complete",
+        description: `${successCount} files processed successfully, ${errorCount} files failed.`,
+        variant: errorCount > 0 ? "destructive" : "default",
+    });
+
+    form.reset();
+    setIsUploading(false);
   }
 
   return (
@@ -139,7 +142,7 @@ export function SmartUploadCard({
             <CardTitle className="font-headline">Smart Upload</CardTitle>
         </div>
         <CardDescription>
-          Drop a transcript file here. The AI will automatically organize it into the correct course, creating a new one if necessary.
+          Drop one or more transcript files here. The AI will automatically organize them into the correct course, creating a new one if necessary.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -147,14 +150,15 @@ export function SmartUploadCard({
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
             <FormField
               control={form.control}
-              name="transcriptFile"
+              name="transcriptFiles"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Transcript File (.txt, .vtt)</FormLabel>
+                  <FormLabel>Transcript File(s) (.txt, .vtt)</FormLabel>
                   <FormControl>
                     <Input
                       type="file"
                       accept=".txt,.vtt"
+                      multiple
                       onChange={(e) => field.onChange(e.target.files)}
                       disabled={isUploading}
                     />
