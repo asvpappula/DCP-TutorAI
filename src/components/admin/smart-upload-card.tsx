@@ -24,7 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { classifyAndNameTranscript } from "@/ai/flows/classify-and-name-transcript";
-import type { Course } from "@/lib/types";
+import type { Course, Session, Transcript } from "@/lib/types";
 import { Lightbulb, UploadCloud } from "lucide-react";
 
 const MAX_FILE_SIZE = 5000000; // 5MB
@@ -59,12 +59,24 @@ type SmartUploadCardProps = {
     transcriptId: string,
     transcriptContent: string
   ) => void;
+  onBatchUploadComplete: (newCourses: Course[], newTranscripts: Transcript[]) => void;
 };
+
+type UploadResult = {
+  status: "success" | "error";
+  courseId?: string;
+  newCourse?: Omit<Course, 'id' | 'sessions'>;
+  sessionName: string;
+  transcriptContent: string;
+  fileName: string;
+};
+
 
 export function SmartUploadCard({
   courses,
   onUploadComplete,
   onNewCourseAndUploadComplete,
+  onBatchUploadComplete,
 }: SmartUploadCardProps) {
   const { toast } = useToast();
   const [isUploading, setIsUploading] = useState(false);
@@ -76,61 +88,110 @@ export function SmartUploadCard({
   async function onSubmit(values: z.infer<typeof formSchema>) {
     setIsUploading(true);
     const files = Array.from(values.transcriptFiles as FileList);
-    let successCount = 0;
-    let errorCount = 0;
 
     toast({
-        title: "Starting Upload...",
-        description: `Uploading and processing ${files.length} files.`,
+      title: "Starting Upload...",
+      description: `Uploading and processing ${files.length} file(s).`,
     });
 
-
-    for (const file of files) {
+    const results: UploadResult[] = await Promise.all(
+      files.map(async (file) => {
         try {
-            const transcriptContent = await file.text();
-            const result = await classifyAndNameTranscript({
-                transcript: transcriptContent,
-                courses: courses.map(({ id, name, description }) => ({ id, name, description })),
-            });
-    
-            const transcriptId = `t${Date.now()}-${Math.random()}`;
-    
-            if (result.courseId) {
-                onUploadComplete(
-                    result.courseId,
-                    result.sessionName,
-                    transcriptId,
-                    transcriptContent
-                );
-            } else if (result.newCourseName && result.newCourseDescription) {
-                const newCourse = {
-                    name: result.newCourseName,
-                    description: result.newCourseDescription
-                };
-                onNewCourseAndUploadComplete(
-                    newCourse,
-                    result.sessionName,
-                    transcriptId,
-                    transcriptContent
-                )
-            } else {
-                throw new Error("AI could not classify the transcript or suggest a new course.");
-            }
-            successCount++;
+          const transcriptContent = await file.text();
+          const classification = await classifyAndNameTranscript({
+            transcript: transcriptContent,
+            courses: courses.map(({ id, name, description }) => ({ id, name, description })),
+          });
+
+          if (classification.courseId) {
+            return {
+              status: "success",
+              courseId: classification.courseId,
+              sessionName: classification.sessionName,
+              transcriptContent,
+              fileName: file.name,
+            };
+          } else if (classification.newCourseName && classification.newCourseDescription) {
+            return {
+              status: "success",
+              newCourse: {
+                name: classification.newCourseName,
+                description: classification.newCourseDescription,
+              },
+              sessionName: classification.sessionName,
+              transcriptContent,
+              fileName: file.name,
+            };
+          } else {
+            throw new Error("AI could not classify the transcript.");
+          }
         } catch (error) {
-            console.error(`Failed to process file ${file.name}:`, error)
-            errorCount++;
+          console.error(`Failed to process file ${file.name}:`, error);
+          return {
+            status: "error",
+            sessionName: "", // These fields are placeholders for the error case
+            transcriptContent: "",
+            fileName: file.name,
+          };
         }
+      })
+    );
+
+    const successfulUploads = results.filter((r) => r.status === 'success');
+    const failedUploads = results.filter((r) => r.status === 'error');
+
+    if (successfulUploads.length > 0) {
+      const newTranscripts: Transcript[] = [];
+      const newCourses: Course[] = [];
+      const courseUpdates: Record<string, Session[]> = {}; // courseId -> new sessions
+
+      successfulUploads.forEach(result => {
+        let courseId = result.courseId;
+        const transcriptId = `t${Date.now()}-${Math.random()}`;
+        const newSession: Session = { id: `s${Date.now()}-${Math.random()}`, name: result.sessionName, transcriptId };
+        
+        let courseName = "";
+
+        // Handle case where a new course needs to be created
+        if (result.newCourse) {
+          const newCourse: Course = {
+            ...result.newCourse,
+            id: `c${Date.now()}-${Math.random()}`,
+            sessions: [newSession],
+          };
+          newCourses.push(newCourse);
+          courseId = newCourse.id;
+          courseName = newCourse.name;
+        } else if (courseId) {
+            // Handle case where session is added to existing course
+            if (!courseUpdates[courseId]) {
+                courseUpdates[courseId] = [];
+            }
+            courseUpdates[courseId].push(newSession);
+            courseName = courses.find(c => c.id === courseId)?.name || 'Unknown Course';
+        }
+        
+        // Create the new transcript
+        newTranscripts.push({
+          id: transcriptId,
+          courseName: courseName,
+          sessionName: result.sessionName,
+          status: "Completed",
+          uploadDate: new Date().toISOString().split("T")[0],
+          content: result.transcriptContent,
+        });
+
+      });
+      onBatchUploadComplete(newCourses, newTranscripts, courseUpdates);
     }
-
-
+    
     toast({
         title: "Upload Complete",
-        description: `${successCount} files processed successfully, ${errorCount} files failed.`,
-        variant: errorCount > 0 ? "destructive" : "default",
+        description: `${successfulUploads.length} files processed successfully, ${failedUploads.length} files failed.`,
+        variant: failedUploads.length > 0 ? "destructive" : "default",
     });
 
-    form.reset();
+    form.reset({ transcriptFiles: [] });
     setIsUploading(false);
   }
 

@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { getTranscripts, saveTranscripts, saveCourses, getCourses } from "@/lib/data";
-import type { Course, Transcript } from "@/lib/types";
+import type { Course, Session, Transcript } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -78,13 +78,40 @@ export default function AdminDashboardPage() {
     setClearDataOpen(false);
   };
 
+  const handleBatchUploadComplete = (
+    newCourses: Course[],
+    newTranscripts: Transcript[],
+    courseUpdates: Record<string, Session[]>
+  ) => {
+    setCourses(prevCourses => {
+      const updatedCourses = prevCourses.map(course => {
+        if (courseUpdates[course.id]) {
+          return {
+            ...course,
+            sessions: [...course.sessions, ...courseUpdates[course.id]],
+          };
+        }
+        return course;
+      });
+      const finalCourses = [...updatedCourses, ...newCourses];
+      saveCourses(finalCourses);
+      return finalCourses;
+    });
+
+    setTranscripts(prevTranscripts => {
+      const finalTranscripts = [...prevTranscripts, ...newTranscripts];
+      saveTranscripts(finalTranscripts);
+      return finalTranscripts;
+    });
+  };
+
   const handleSmartUploadComplete = (
     courseId: string,
     sessionName: string,
     transcriptId: string,
     transcriptContent: string
   ) => {
-    // 1. Create the new transcript
+    // This function is kept for compatibility but the batch one is preferred for multi-upload
     const courseName = courses.find((c) => c.id === courseId)?.name || "Unknown Course";
     const newTranscript: Transcript = {
       id: transcriptId,
@@ -118,14 +145,13 @@ export default function AdminDashboardPage() {
     transcriptId: string,
     transcriptContent: string
   ) => {
-    // 1. Create the new course
+    // This function is kept for compatibility but the batch one is preferred for multi-upload
     const newCourse: Course = {
       ...newCourseData,
       id: `c${Date.now()}`,
       sessions: [],
     }
 
-    // 2. Create the new transcript
     const newTranscript: Transcript = {
       id: transcriptId,
       courseName: newCourse.name,
@@ -135,11 +161,9 @@ export default function AdminDashboardPage() {
       content: transcriptContent,
     };
 
-    // 3. Create the new session
     const newSession = { id: `s${Date.now()}`, name: sessionName, transcriptId };
     newCourse.sessions.push(newSession);
 
-    // 4. Update state and local storage
     const updatedCourses = [...courses, newCourse];
     setCourses(updatedCourses);
     saveCourses(updatedCourses);
@@ -169,7 +193,7 @@ export default function AdminDashboardPage() {
                 <AlertDialogDescription>
                   This action cannot be undone. This will permanently delete all
                   courses and transcripts from your local browser storage.
-                </AlertDialogDescription>
+                </"AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>Cancel</AlertDialogCancel>
@@ -187,6 +211,7 @@ export default function AdminDashboardPage() {
       <SmartUploadCard 
         onUploadComplete={handleSmartUploadComplete} 
         onNewCourseAndUploadComplete={handleNewCourseAndUploadComplete}
+        onBatchUploadComplete={handleBatchUploadComplete}
         courses={courses} />
 
       <Card>
@@ -216,7 +241,7 @@ export default function AdminDashboardPage() {
                   </TableCell>
                 </TableRow>
               ) : (
-              transcripts.map((transcript) => (
+              transcripts.sort((a,b) => b.uploadDate.localeCompare(a.uploadDate)).map((transcript) => (
                 <TableRow key={transcript.id}>
                   <TableCell className="font-medium">
                     {transcript.courseName}
