@@ -88,50 +88,51 @@ export default function AdminDashboardPage() {
     newCourseData?: Omit<Course, 'id' | 'sessions'>,
     courseId?: string
   ) => {
-     let associatedCourseId: string | undefined = courseId;
-     
+    // This function now handles both creating a new course and adding to an existing one.
+    setCourses(prevCourses => {
+      let associatedCourseId = courseId;
+      let finalCourses = [...prevCourses];
+
       // If a new course needs to be created
-     if (newCourseData) {
+      if (newCourseData && !courseId) {
         const newCourse: Course = {
-            ...newCourseData,
-            id: `c${Date.now()}-${Math.random()}`,
-            sessions: [],
+          ...newCourseData,
+          id: `c${Date.now()}-${Math.random()}`,
+          sessions: [],
         };
+        finalCourses.push(newCourse);
         associatedCourseId = newCourse.id;
-        setCourses(prev => {
-          const newCourses = [...prev, newCourse];
-          saveCourses(newCourses);
-          return newCourses;
-        });
-     }
+      }
+      
+      // Add the session to the appropriate course
+      finalCourses = finalCourses.map(course => {
+        if (course.id === associatedCourseId) {
+          const newSession: Session = {
+            id: `s${Date.now()}-${Math.random()}`,
+            name: updatedTranscript.sessionName,
+            transcriptId: updatedTranscript.id,
+          };
+          return {
+            ...course,
+            sessions: [...course.sessions, newSession],
+          };
+        }
+        return course;
+      });
 
-     setTranscripts(prevTranscripts => {
-        const newTranscripts = prevTranscripts.map(t => t.id === updatedTranscript.id ? updatedTranscript : t);
-        saveTranscripts(newTranscripts);
-        return newTranscripts;
-     });
+      saveCourses(finalCourses);
+      return finalCourses;
+    });
 
-     // Add the session to the course
-     setCourses(prevCourses => {
-       const finalCourses = prevCourses.map(course => {
-           if (course.id === associatedCourseId) {
-             const newSession: Session = {
-                id: `s${Date.now()}-${Math.random()}`,
-                name: updatedTranscript.sessionName,
-                transcriptId: updatedTranscript.id,
-             };
-             
-             return {
-                ...course,
-                sessions: [...course.sessions, newSession],
-             }
-           }
-           return course;
-       });
-       saveCourses(finalCourses);
-       return finalCourses;
-     })
-  }
+    // Update the transcript from placeholder to final
+    setTranscripts(prevTranscripts => {
+      const newTranscripts = prevTranscripts.map(t =>
+        t.id === updatedTranscript.id ? updatedTranscript : t
+      );
+      saveTranscripts(newTranscripts);
+      return newTranscripts;
+    });
+  };
 
   const handleUploadProgress = (tempId: string, progress: number) => {
     setTranscripts(prev => prev.map(t => t.id === tempId ? {...t, progress} : t));
@@ -214,7 +215,7 @@ export default function AdminDashboardPage() {
                   </TableCell>
                 </TableRow>
               ) : (
-              transcripts.sort((a,b) => b.uploadDate.localeCompare(a.uploadDate)).map((transcript) => (
+              transcripts.sort((a,b) => new Date(b.uploadDate).getTime() - new Date(a.uploadDate).getTime()).map((transcript) => (
                 <TableRow key={transcript.id}>
                   <TableCell className="font-medium">
                     {transcript.courseName}

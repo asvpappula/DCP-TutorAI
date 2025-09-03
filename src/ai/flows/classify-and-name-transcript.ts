@@ -22,7 +22,7 @@ export type ClassifyAndNameTranscriptInput = z.infer<typeof ClassifyAndNameTrans
 
 
 const ClassifyAndNameTranscriptOutputSchema = z.object({
-  courseId: z.string().optional().describe('The ID of the course that best matches the transcript content. If no suitable course is found, this will be null.'),
+  courseId: z.string().nullable().describe('The ID of the course that best matches the transcript content. If no suitable course is found, this will be null.'),
   newCourseName: z.string().optional().describe('The suggested name for a new course if no existing course is a good match.'),
   newCourseDescription: z.string().optional().describe('A brief description for the new course.'),
   sessionName: z.string().describe('A short, descriptive name for the session based on the transcript content (e.g., "Lecture on Kinematics").'),
@@ -54,10 +54,10 @@ const prompt = ai.definePrompt({
     Please perform the following actions:
     1.  **Analyze the Transcript:** Read the transcript carefully to understand its main topics and keywords (e.g., "Trigonometry", "Quadratic Equations", "US History").
     2.  **Match to Existing Course:** Compare the transcript's content to the provided list of courses. If the topics in the transcript are a strong match for an existing course's name and description, set the 'courseId' to the ID of that course.
-    3.  **Propose a New Course:** If the transcript's topics are substantially different from all existing courses, you MUST propose a new course. Leave 'courseId' as null and instead provide a 'newCourseName' and a concise 'newCourseDescription'. For example, if the transcript is about "The Civil War" and the only existing course is "Calculus I", you should propose a new course named "American History".
+    3.  **Propose a New Course:** If the transcript's topics are substantially different from all existing courses, you MUST propose a new course. Set 'courseId' to null and instead provide a 'newCourseName' and a concise 'newCourseDescription'. For example, if the transcript is about "The Civil War" and the only existing course is "Calculus I", you should propose a new course named "American History".
     4.  **Generate Session Name:** Regardless of the course decision, create a concise and descriptive name for this specific session based on its content. For example, if the transcript discusses factoring polynomials, a good session name would be "Factoring Polynomials".
     
-    Return your answer in the specified JSON format.
+    Return your answer in the specified JSON format. Your response must contain either a valid 'courseId' from the list OR a 'newCourseName' and 'newCourseDescription'.
     `,
 });
 
@@ -68,18 +68,27 @@ const classifyAndNameTranscriptFlow = ai.defineFlow(
     inputSchema: ClassifyAndNameTranscriptInputSchema,
     outputSchema: ClassifyAndNameTranscriptOutputSchema,
   },
-  async (input, streamingCallback) => {
+  async (input) => {
     const maxRetries = 3;
     let attempt = 0;
 
     while (attempt < maxRetries) {
       try {
         const {output} = await prompt(input);
-        return output!;
+        
+        // Validate that the output is logical
+        if (output && (output.courseId || (output.newCourseName && output.newCourseDescription))) {
+            return output;
+        }
+        
+        // If logic is flawed, treat as a retryable error
+        throw new Error("AI response did not follow instructions. Retrying.");
+
       } catch (error: any) {
         attempt++;
-        if (error.message.includes('503') && attempt < maxRetries) {
-          console.log(`Attempt ${attempt} failed with 503 error. Retrying in ${attempt * 2} seconds...`);
+        const isRetryable = error.message.includes('503') || error.message.includes('AI response did not follow instructions');
+        if (isRetryable && attempt < maxRetries) {
+          console.log(`Attempt ${attempt} failed. Retrying in ${attempt * 2} seconds...`, error.message);
           await new Promise(resolve => setTimeout(resolve, attempt * 2000));
         } else {
           // For non-retryable errors or after the last retry, rethrow the error.
