@@ -47,7 +47,7 @@ const formSchema = z.object({
 type SmartUploadCardProps = {
   courses: Course[];
   onUploadStart: (pendingTranscripts: Transcript[]) => void;
-  onSingleUploadSuccess: (updatedTranscript: Transcript, newCourse?: Omit<Course, 'id' | 'sessions'>) => void;
+  onSingleUploadSuccess: (updatedTranscript: Transcript, newCourse?: Omit<Course, 'id' | 'sessions'>, courseId?: string) => void;
   onUploadProgress: (tempId: string, progress: number) => void;
   onUploadComplete: (totalFiles: number, completedCount: number) => void;
 };
@@ -75,7 +75,7 @@ export function SmartUploadCard({
 
     const pendingTranscripts: Transcript[] = files.map(file => ({
       id: `temp-${file.name}-${Date.now()}`,
-      courseName: "Pending...",
+      courseName: "Analyzing...",
       sessionName: file.name,
       status: "Processing",
       uploadDate: new Date().toISOString().split("T")[0],
@@ -108,7 +108,9 @@ export function SmartUploadCard({
             courseName = classification.newCourseName;
             newCourseData = { name: classification.newCourseName, description: classification.newCourseDescription };
         } else {
-            throw new Error("AI could not classify the transcript.");
+            // This case should ideally not be hit if the AI prompt is robust.
+            // But as a fallback, we'll mark it as failed.
+            throw new Error("AI could not classify the transcript or suggest a new course.");
         }
         
         const finalTranscript: Transcript = {
@@ -121,7 +123,7 @@ export function SmartUploadCard({
             progress: 100,
         };
         
-        onSingleUploadSuccess(finalTranscript, newCourseData);
+        onSingleUploadSuccess(finalTranscript, newCourseData, courseId);
         completedCount++;
 
       } catch (error) {

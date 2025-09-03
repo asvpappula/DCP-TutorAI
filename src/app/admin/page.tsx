@@ -85,13 +85,13 @@ export default function AdminDashboardPage() {
 
   const handleSingleUploadSuccess = (
     updatedTranscript: Transcript,
-    newCourseData?: Omit<Course, 'id' | 'sessions'>
+    newCourseData?: Omit<Course, 'id' | 'sessions'>,
+    courseId?: string
   ) => {
-     let associatedCourseId: string | undefined;
-     let courseWasCreated = false;
-
+     let associatedCourseId: string | undefined = courseId;
+     
       // If a new course needs to be created
-     if (newCourseData && !courses.some(c => c.name === newCourseData.name)) {
+     if (newCourseData) {
         const newCourse: Course = {
             ...newCourseData,
             id: `c${Date.now()}-${Math.random()}`,
@@ -103,7 +103,6 @@ export default function AdminDashboardPage() {
           saveCourses(newCourses);
           return newCourses;
         });
-        courseWasCreated = true;
      }
 
      setTranscripts(prevTranscripts => {
@@ -115,8 +114,7 @@ export default function AdminDashboardPage() {
      // Add the session to the course
      setCourses(prevCourses => {
        const finalCourses = prevCourses.map(course => {
-           // Find the course this transcript belongs to, either by name or by the new ID.
-           if ((!courseWasCreated && course.name === updatedTranscript.courseName) || course.id === associatedCourseId) {
+           if (course.id === associatedCourseId) {
              const newSession: Session = {
                 id: `s${Date.now()}-${Math.random()}`,
                 name: updatedTranscript.sessionName,
