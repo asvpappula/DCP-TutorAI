@@ -193,7 +193,7 @@ export default function AdminDashboardPage() {
                 <AlertDialogDescription>
                   This action cannot be undone. This will permanently delete all
                   courses and transcripts from your local browser storage.
-                </"AlertDialogDescription>
+                </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>Cancel</AlertDialogCancel>
