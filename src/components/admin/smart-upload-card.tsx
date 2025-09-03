@@ -52,11 +52,18 @@ type SmartUploadCardProps = {
     transcriptId: string,
     transcriptContent: string
   ) => void;
+  onNewCourseAndUploadComplete: (
+    newCourse: Omit<Course, 'id' | 'sessions'>,
+    sessionName: string,
+    transcriptId: string,
+    transcriptContent: string
+  ) => void;
 };
 
 export function SmartUploadCard({
   courses,
   onUploadComplete,
+  onNewCourseAndUploadComplete,
 }: SmartUploadCardProps) {
   const { toast } = useToast();
   const [isUploading, setIsUploading] = useState(false);
@@ -71,29 +78,43 @@ export function SmartUploadCard({
     const transcriptContent = await file.text();
 
     try {
-      if (courses.length === 0) {
-        throw new Error("Please create at least one course before uploading.");
-      }
-
       const result = await classifyAndNameTranscript({
         transcript: transcriptContent,
         courses: courses.map(({ id, name, description }) => ({ id, name, description })),
       });
 
-      if (result.courseId && result.sessionName) {
+      const transcriptId = `t${Date.now()}`;
+
+      if (result.courseId) {
+        // Scenario 1: Add to existing course
         toast({
           title: "Classification Successful",
-          description: `Transcript assigned to course and session named "${result.sessionName}".`,
+          description: `Transcript assigned to existing course. Session named "${result.sessionName}".`,
         });
-        const transcriptId = `t${Date.now()}`;
         onUploadComplete(
           result.courseId,
           result.sessionName,
           transcriptId,
           transcriptContent
         );
+      } else if (result.newCourseName && result.newCourseDescription) {
+        // Scenario 2: Create a new course
+         toast({
+          title: "New Course Created",
+          description: `Created course "${result.newCourseName}" and added session "${result.sessionName}".`,
+        });
+        const newCourse = {
+          name: result.newCourseName,
+          description: result.newCourseDescription
+        };
+        onNewCourseAndUploadComplete(
+          newCourse,
+          result.sessionName,
+          transcriptId,
+          transcriptContent
+        )
       } else {
-        throw new Error("AI could not classify the transcript.");
+         throw new Error("AI could not classify the transcript or suggest a new course.");
       }
       form.reset();
     } catch (error) {
@@ -118,8 +139,7 @@ export function SmartUploadCard({
             <CardTitle className="font-headline">Smart Upload</CardTitle>
         </div>
         <CardDescription>
-          Drop a transcript file here. The AI will automatically classify it
-          into the correct course and create a new session.
+          Drop a transcript file here. The AI will automatically organize it into the correct course, creating a new one if necessary.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -136,16 +156,16 @@ export function SmartUploadCard({
                       type="file"
                       accept=".txt,.vtt"
                       onChange={(e) => field.onChange(e.target.files)}
-                      disabled={isUploading || courses.length === 0}
+                      disabled={isUploading}
                     />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
             />
-            <Button type="submit" disabled={isUploading || courses.length === 0}>
+            <Button type="submit" disabled={isUploading}>
                 <UploadCloud className="mr-2 h-4 w-4" />
-              {isUploading ? "Analyzing & Uploading..." : "Upload & Auto-Organize"}
+              {isUploading ? "Analyzing & Organizing..." : "Upload & Auto-Organize"}
             </Button>
           </form>
         </Form>

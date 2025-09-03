@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect } from "react";
@@ -111,6 +112,43 @@ export default function AdminDashboardPage() {
     saveCourses(updatedCourses);
   };
 
+  const handleNewCourseAndUploadComplete = (
+    newCourseData: Omit<Course, 'id' | 'sessions'>,
+    sessionName: string,
+    transcriptId: string,
+    transcriptContent: string
+  ) => {
+    // 1. Create the new course
+    const newCourse: Course = {
+      ...newCourseData,
+      id: `c${Date.now()}`,
+      sessions: [],
+    }
+
+    // 2. Create the new transcript
+    const newTranscript: Transcript = {
+      id: transcriptId,
+      courseName: newCourse.name,
+      sessionName,
+      status: "Completed",
+      uploadDate: new Date().toISOString().split("T")[0],
+      content: transcriptContent,
+    };
+
+    // 3. Create the new session
+    const newSession = { id: `s${Date.now()}`, name: sessionName, transcriptId };
+    newCourse.sessions.push(newSession);
+
+    // 4. Update state and local storage
+    const updatedCourses = [...courses, newCourse];
+    setCourses(updatedCourses);
+    saveCourses(updatedCourses);
+
+    const updatedTranscripts = [...transcripts, newTranscript];
+    setTranscripts(updatedTranscripts);
+    saveTranscripts(updatedTranscripts);
+  }
+
 
   return (
     <div className="p-4 sm:p-6 space-y-6">
@@ -146,7 +184,10 @@ export default function AdminDashboardPage() {
           </AlertDialog>
         </div>
 
-      <SmartUploadCard onUploadComplete={handleSmartUploadComplete} courses={courses} />
+      <SmartUploadCard 
+        onUploadComplete={handleSmartUploadComplete} 
+        onNewCourseAndUploadComplete={handleNewCourseAndUploadComplete}
+        courses={courses} />
 
       <Card>
         <CardHeader>
