@@ -8,33 +8,12 @@ DCP TutorAI is an intelligent, AI-powered learning assistant designed to provide
     -   Select a course to study.
     -   Ask questions in a natural, conversational way.
     -   Receive AI-generated answers that are grounded in the provided course transcripts.
-    -   View citations that link back to the source material.
 
 -   **For Administrators (Admin Dashboard):**
     -   Create and manage courses and their descriptions.
-    -   Add sessions (e.g., lectures, weekly topics) to each course.
     -   **Smart Upload:** Upload multiple transcript files (`.txt`, `.vtt`) at once. The AI automatically analyzes the content, assigns it to the correct course (or creates a new one if needed), and generates a descriptive session name.
     -   Monitor the processing status of all uploaded transcripts.
     -   Clear all transcript data without deleting the course structure.
-
-## How It Works
-
-### Student Workflow
-
-1.  **Select a Course:** The student chooses a course from the dropdown on the main chat page.
-2.  **Ask a Question:** The student types a question about the course material into the chat box.
-3.  **Get an Answer:** The application sends the question and the relevant course transcripts to an AI flow. The AI generates a helpful, conversational answer based *only* on the provided material.
-4.  **Review:** The student receives the answer in the chat interface, complete with citations for further review.
-
-### Administrator Workflow
-
-1.  **Manage Courses:** An admin can create new courses with names and descriptions.
-2.  **Smart Upload:** The admin uses the "Smart Upload" feature to upload one or more transcript files.
-3.  **AI Organization:** For each file, the AI:
-    -   Reads the content to understand the topic.
-    -   Decides if it belongs to an existing course or if a new course should be created.
-    -   Generates a clean, descriptive name for the session.
-4.  **Monitor:** The admin can view the status of all uploads in the dashboard.
 
 ## Technical Architecture
 
@@ -57,18 +36,37 @@ This application is a modern web application built with a focus on a great user 
 
 ## Getting Started
 
-To run the application locally:
+### Prerequisites
 
-1.  **Install Dependencies:**
+-   [Node.js](https://nodejs.org/) (v18 or later recommended)
+-   [npm](https://www.npmjs.com/) or a compatible package manager
+-   A Gemini API Key. You can get one from [Google AI Studio](https://aistudio.google.com/app/apikey).
+
+### Setup
+
+1.  **Clone the Repository:**
+    ```bash
+    git clone <your-repository-url>
+    cd <repository-directory>
+    ```
+
+2.  **Install Dependencies:**
     ```bash
     npm install
     ```
 
-2.  **Run the Development Server:**
+3.  **Set Up Environment Variables:**
+    -   Rename the `.env.example` file to `.env`.
+    -   Open the new `.env` file and add your Gemini API Key:
+        ```env
+        GEMINI_API_KEY="YOUR_API_KEY"
+        ```
+
+4.  **Run the Development Server:**
     ```bash
     npm run dev
     ```
 
-3.  **Open the App:**
+5.  **Open the App:**
     -   The main student-facing chat interface is at `http://localhost:3000`.
     -   The admin dashboard is at `http://localhost:3000/admin`.
