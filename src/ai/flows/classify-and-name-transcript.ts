@@ -1,17 +1,26 @@
-
 'use server';
 /**
- * @fileOverview This file defines a Genkit flow for classifying a transcript into an existing course
- * or creating a new one, and generating a descriptive name for the session.
+ * @fileOverview Genkit flow to classify a transcript into an existing course
+ * or propose a new course, and generate a clean session name.
+ *
+ * Hardening included:
+ * - Union output schema (existing course OR new course)
+ * - Valid ID check against provided courses
+ * - Clean, length-limited session titles
+ * - Confidence + rationale for traceability
+ * - Strict prompt requiring JSON-only output
+ * - Retry with exponential backoff + jitter
  */
 
-import {ai} from '@/ai/genkit';
-import {z} from 'genkit';
+import { ai } from '@/ai/genkit';
+import { z } from 'genkit';
+
+/* ---------- Input Schemas ---------- */
 
 const CourseSchema = z.object({
-    id: z.string(),
-    name: z.string(),
-    description: z.string(),
+  id: z.string(),
+  name: z.string(),
+  description: z.string(),
 });
 
 const ClassifyAndNameTranscriptInputSchema = z.object({
@@ -20,51 +29,84 @@ const ClassifyAndNameTranscriptInputSchema = z.object({
 });
 export type ClassifyAndNameTranscriptInput = z.infer<typeof ClassifyAndNameTranscriptInputSchema>;
 
+/* ---------- Output Schemas (Union) ---------- */
 
-const ClassifyAndNameTranscriptOutputSchema = z.object({
-  courseId: z.string().nullable().describe('The ID of the course that best matches the transcript content. If no suitable course is found, this will be null.'),
-  newCourseName: z.string().optional().describe('The suggested name for a new course if no existing course is a good match.'),
-  newCourseDescription: z.string().optional().describe('A brief description for the new course.'),
-  sessionName: z.string().describe('A short, descriptive name for the session based on the transcript content (e.g., "Lecture on Kinematics").'),
+const ConfidenceEnum = z.enum(['high', 'medium', 'low']);
+
+const ExistingCourseChoice = z.object({
+  courseId: z.string().describe('ID of an existing course chosen from the provided list.'),
+  sessionName: z.string().describe('Concise, descriptive session name (≤80 chars, Title Case).'),
+  // For union exclusivity: these must be absent/undefined if using existing course
+  newCourseName: z.undefined().optional(),
+  newCourseDescription: z.undefined().optional(),
+  rationale: z.string().optional().describe('Brief reason for the choice (≤40 words).'),
+  confidence: ConfidenceEnum.optional(),
 });
+
+const NewCourseChoice = z.object({
+  courseId: z.null().describe('Null when no existing course fits and a new course is proposed.'),
+  newCourseName: z.string().describe('Concise, general course name (e.g., "SAT Math").'),
+  newCourseDescription: z.string().describe('One-sentence description (≤140 chars).'),
+  sessionName: z.string().describe('Concise, descriptive session name (≤80 chars, Title Case).'),
+  rationale: z.string().optional().describe('Brief reason for the choice (≤40 words).'),
+  confidence: ConfidenceEnum.optional(),
+});
+
+const ClassifyAndNameTranscriptOutputSchema = z.union([ExistingCourseChoice, NewCourseChoice]);
 export type ClassifyAndNameTranscriptOutput = z.infer<typeof ClassifyAndNameTranscriptOutputSchema>;
 
+/* ---------- Public API ---------- */
 
-export async function classifyAndNameTranscript(input: ClassifyAndNameTranscriptInput): Promise<ClassifyAndNameTranscriptOutput> {
-    return classifyAndNameTranscriptFlow(input);
+export async function classifyAndNameTranscript(
+  input: ClassifyAndNameTranscriptInput
+): Promise<ClassifyAndNameTranscriptOutput> {
+  return classifyAndNameTranscriptFlow(input);
 }
 
+/* ---------- Prompt ---------- */
 
 const prompt = ai.definePrompt({
-    name: 'classifyAndNameTranscriptPrompt',
-    input: { schema: ClassifyAndNameTranscriptInputSchema },
-    output: { schema: ClassifyAndNameTranscriptOutputSchema },
-    prompt: `You are an intelligent administrative assistant for a tutoring service. Your task is to analyze a new transcript and determine which course it belongs to. If no suitable course exists, you will suggest creating a new one.
+  name: 'classifyAndNameTranscriptPrompt_v2',
+  input: { schema: ClassifyAndNameTranscriptInputSchema },
+  output: { schema: ClassifyAndNameTranscriptOutputSchema },
+  prompt: `You are an administrative assistant. Classify ONE transcript into an existing course OR propose a new course.
 
-    Here are the available courses:
-    {{#each courses}}
-    - Course ID: {{id}}, Name: {{name}}, Description: {{description}}
-    {{/each}}
-    
-    Here is the transcript content:
-    ---
-    {{{transcript}}}
-    ---
-    
-    Please perform the following actions:
-    1.  **Analyze the Transcript:** Read the transcript carefully to understand its main topics and keywords (e.g., "Trigonometry", "Quadratic Equations", "US History").
-    2.  **Match to Existing Course:** Compare the transcript's content to the provided list of courses. If the topics in the transcript are a strong match for an existing course's name and description, set the 'courseId' to the ID of that course.
-    3.  **Propose a New Course:** If the transcript's topics are substantially different from all existing courses, you MUST propose a new course. Set 'courseId' to null and instead provide a 'newCourseName' and a concise 'newCourseDescription'. For example, if the transcript is about "The Civil War" and the only existing course is "Calculus I", you should propose a new course named "American History".
-    4.  **Generate Session Name:** Regardless of the course decision, create a concise and descriptive name for this specific session based on its content. For example, if the transcript discusses factoring polynomials, a good session name would be "Factoring Polynomials".
-    
-    Return your answer in the specified JSON format. Your response must contain either a valid 'courseId' from the list OR a 'newCourseName' and 'newCourseDescription'.
-    `,
+OUTPUT FORMAT
+- Output ONLY valid JSON that matches the schema. No prose, no Markdown, no comments.
+- If selecting an existing course: 
+  { "courseId": "<one of the IDs below>", "sessionName": "<title>", "rationale": "<≤40 words>", "confidence": "high|medium|low" }
+- If proposing a new course:
+  { "courseId": null, "newCourseName": "<name>", "newCourseDescription": "<one-sentence>", "sessionName": "<title>", "rationale": "<≤40 words>", "confidence": "high|medium|low" }
+
+AVAILABLE COURSES:
+{{#each courses}}
+- {{id}} | {{name}} — {{description}}
+{{/each}}
+
+CONSTRAINTS
+- courseId MUST be exactly one of the IDs listed above or null.
+- sessionName: ≤ 80 chars, Title Case, no quotes, no angle brackets, no colons; concise and specific.
+- If proposing a new course:
+  - newCourseName: concise, general domain (e.g., "SAT Math"), not a single lecture/topic.
+  - newCourseDescription: ≤ 140 chars, plain English.
+- Prefer matching on subject/focus, not incidental words.
+- If multiple courses could fit, choose the single BEST match.
+
+RETURN FIELDS
+- rationale: brief explanation (≤ 40 words).
+- confidence: "high" | "medium" | "low".
+
+TRANSCRIPT
+---
+{{{transcript}}}
+---`,
 });
 
+/* ---------- Flow with Validation & Hardening ---------- */
 
 const classifyAndNameTranscriptFlow = ai.defineFlow(
   {
-    name: 'classifyAndNameTranscriptFlow',
+    name: 'classifyAndNameTranscriptFlow_v2',
     inputSchema: ClassifyAndNameTranscriptInputSchema,
     outputSchema: ClassifyAndNameTranscriptOutputSchema,
   },
@@ -72,33 +114,82 @@ const classifyAndNameTranscriptFlow = ai.defineFlow(
     const maxRetries = 3;
     let attempt = 0;
 
+    // Helpers
+    const validIds = new Set(input.courses.map((c) => c.id));
+
+    function isUnionValid(o: any) {
+      const existingOk =
+        typeof o.courseId === 'string' &&
+        validIds.has(o.courseId) &&
+        typeof o.sessionName === 'string' &&
+        o.newCourseName === undefined &&
+        o.newCourseDescription === undefined;
+
+      const newOk =
+        o.courseId === null &&
+        typeof o.newCourseName === 'string' &&
+        typeof o.newCourseDescription === 'string' &&
+        typeof o.sessionName === 'string';
+
+      return existingOk || newOk;
+    }
+
+    function cleanSessionName(s: string) {
+      const trimmed = (s || 'Session').trim();
+      const sanitized = trimmed
+        .replace(/["<>]/g, '')
+        .replace(/:/g, ' - ')
+        .replace(/\s+/g, ' ')
+        .slice(0, 80);
+      // Simple Title Case
+      return sanitized.replace(/\b\w+\b/g, (w) => w[0] ? w[0].toUpperCase() + w.slice(1) : w);
+    }
+
     while (attempt < maxRetries) {
       try {
-        const {output} = await prompt(input);
-        
-        // Validate that the output is logical
-        if (output && (output.courseId || (output.newCourseName && output.newCourseDescription))) {
-            return output;
-        }
-        
-        // If logic is flawed, treat as a retryable error
-        throw new Error("AI response did not follow instructions. Retrying.");
+        const { output } = await prompt(input);
+        if (!output) throw new Error('Empty AI output');
 
-      } catch (error: any) {
-        attempt++;
-        const isRetryable = error.message.includes('503') || error.message.includes('AI response did not follow instructions');
-        if (isRetryable && attempt < maxRetries) {
-          console.log(`Attempt ${attempt} failed. Retrying in ${attempt * 2} seconds...`, error.message);
-          await new Promise(resolve => setTimeout(resolve, attempt * 2000));
-        } else {
-          // For non-retryable errors or after the last retry, rethrow the error.
-          throw error;
+        // Normalize & validate
+        const normalized: any = { ...output };
+        normalized.sessionName = cleanSessionName(normalized.sessionName);
+
+        // Guard against hallucinated IDs: if courseId is a string but not in valid set, force null (new course path)
+        if (typeof normalized.courseId === 'string' && !validIds.has(normalized.courseId)) {
+          normalized.courseId = null;
         }
+
+        // Enforce union validity
+        if (!isUnionValid(normalized)) {
+          throw new Error('AI output violates union constraints');
+        }
+
+        // Optional: trim rationale/description lengths
+        if (typeof normalized.rationale === 'string') {
+          normalized.rationale = normalized.rationale.trim().slice(0, 280); // ~40 words
+        }
+        if (typeof normalized.newCourseDescription === 'string') {
+          normalized.newCourseDescription = normalized.newCourseDescription.trim().slice(0, 140);
+        }
+
+        // Optional: default confidence
+        if (!normalized.confidence) normalized.confidence = 'medium';
+
+        return normalized as ClassifyAndNameTranscriptOutput;
+      } catch (err: any) {
+        attempt++;
+        const msg = typeof err?.message === 'string' ? err.message : String(err);
+        const retryable = /(?:429|503|timeout|rate|AI output violates|Empty AI output)/i.test(msg);
+        if (retryable && attempt < maxRetries) {
+          const backoffMs = attempt * 2000 + Math.floor(Math.random() * 400); // jitter
+          console.warn(`classifyAndNameTranscript retry ${attempt}/${maxRetries} in ${backoffMs}ms — ${msg}`);
+          await new Promise((r) => setTimeout(r, backoffMs));
+          continue;
+        }
+        throw err;
       }
     }
 
-    // This part should not be reachable if the loop logic is correct,
-    // but returning a default or throwing an error is good practice.
     throw new Error('Failed to process transcript after multiple retries.');
   }
 );
