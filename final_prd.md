@@ -115,7 +115,6 @@ The student interacts with the AI tutor to get answers to their questions about 
     *   `generateGroundedAnswer`: This is the core of the tutoring functionality. It takes a user's question and the relevant course transcript, then prompts an LLM to generate a conversational, helpful answer that is grounded in the provided text and includes citations.
     *   `processNewTranscripts`: This flow is currently a placeholder. In a future iteration, it would handle the heavy lifting of preparing transcripts for querying, such as chunking text into smaller segments, generating embeddings, and storing them in a vector database for efficient retrieval.
 *   **Data Storage:** All course, session, and transcript data is currently stored in the user's **browser local storage**. This is simple and effective for a prototype but is not suitable for a production application with multiple users.
-*   **Deployment:** The project includes a `apphosting.yaml` file, making it ready for deployment on **Firebase App Hosting**.
 
 ## 6. Non-Functional Requirements
 
@@ -126,7 +125,7 @@ The student interacts with the AI tutor to get answers to their questions about 
 
 ## 7. Future Scope (Potential Enhancements)
 
-*   **Cloud Data Persistence:** Integrate with a cloud database (e.g., **Firebase Firestore**, **Supabase**) to store user and course data, allowing for a consistent experience across devices and users.
+*   **Cloud Data Persistence:** Integrate with a cloud database to store user and course data, allowing for a consistent experience across devices and users.
 *   **User Authentication:** Implement distinct student and admin user accounts to secure the admin dashboard and personalize the student experience.
 *   **Advanced AI Capabilities:**
     *   **Vector Database Integration:** Replace the placeholder `processNewTranscripts` flow with a robust implementation that chunks transcripts, generates embeddings, and stores them in a vector database (like Pinecone or Cloud SQL with pgvector). This will allow for more efficient and accurate retrieval of relevant context for the AI, especially for very large transcripts.
