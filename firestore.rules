@@ -2,113 +2,132 @@
  * @fileoverview Firestore Security Rules for DCP TutorAI platform.
  *
  * Core Philosophy:
- * This ruleset prioritizes secure data access based on user roles and ownership.
- * It strictly enforces user-specific data segregation and prevents unauthorized data modification or deletion.
+ * This ruleset enforces a strict user-ownership model for user profiles, courses, and transcripts. Users can only read and write their own profile data.
+ * Courses can only be created, modified, or deleted by their owner. Transcripts are similarly restricted to their respective owners. Public read access is enabled for courses and transcripts to facilitate discovery, but modifications require ownership.
  *
  * Data Structure:
- * - `/users/{userId}`: Stores public user profile information.  Access is restricted to the owning user.
- * - `/courses/{courseId}`: Stores course information.  Courses are owned by a specific user (ownerId).
- * - `/courses/{courseId}/sessions/{sessionId}`: Stores session information within a course. Sessions are implicitly accessible to the course owner.
- * - `/transcripts/{transcriptId}`: Stores transcripts for all sessions. Transcripts are owned by a user and linked to a specific course and session.
+ * - /users/{userId}: Stores user profile information, accessible only to the user themselves.
+ * - /courses/{courseId}: Stores course information, with owner-only write access.
+ * - /courses/{courseId}/sessions/{sessionId}: Stores session information for each course.
+ * - /transcripts/{transcriptId}: Stores transcript data, with owner-only write access.
  *
  * Key Security Decisions:
- * - **No Public Listing**:  Listing of users or courses is generally disallowed unless explicitly required and secured.
- * - **Ownership-Based Access**:  Write access to resources is generally restricted to the owner.
- * - **Data Denormalization**: The `Transcript` entity denormalizes `courseName` and `sessionName`, which are copies of names of the related documents. This is done to avoid needing a `get()` operation in the security rules.
+ * - User listing is disabled for privacy.
+ * - Courses and transcripts are publicly readable, but writable only by the owner.
+ * - Session access is implicitly controlled through course ownership.
  *
  * Denormalization for Authorization:
- *  - Courses have an `ownerId` field, enabling straightforward `isOwner()` checks for write operations.
- *  - Transcripts have an `ownerId` field and contain `courseId`, `courseName`, `sessionId`, and `sessionName` for simplified access control.
- *
- * Structural Segregation:
- *  - Private user data is stored under `/users/{userId}`, enabling clear ownership-based rules.
+ * - The 'Course' and 'Transcript' entities include an `ownerId` field to enable efficient owner-based authorization rules without requiring additional `get()` calls.
+ *   This field is validated on `create` operations and is immutable on `update` operations.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Secure user profiles. Only the owner can read or write their own profile.
+     * @description Controls access to user profile documents.
      * @path /users/{userId}
-     * @allow (create) User with uid 'user123' can create their profile if request.auth.uid == 'user123' and request.resource.data.uid == 'user123'
-     * @allow (get, update, delete) User with uid 'user123' can read/update/delete their profile.
-     * @deny (create) User with uid 'user456' cannot create a profile for 'user123'.
-     * @deny (get, update, delete) User with uid 'user456' cannot read/update/delete 'user123's profile.
-     * @principle Enforces document ownership for user profiles.
+     * @allow (create) - User with UID 'user_abc' can create their profile at /users/user_abc.
+     * @allow (get, update, delete) - User with UID 'user_abc' can read/update/delete their profile at /users/user_abc.
+     * @deny (create) - User with UID 'user_xyz' cannot create a profile at /users/user_abc.
+     * @deny (update, delete) - User with UID 'user_xyz' cannot update/delete the profile at /users/user_abc.
+     * @principle Enforces document ownership for reads and writes.  Validates that the document ID matches the authenticated user's ID.
      */
     match /users/{userId} {
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
       function isOwner(userId) {
         return request.auth.uid == userId;
       }
 
       allow get: if isOwner(userId);
-      allow list: if false;
-      allow create: if isOwner(userId) && request.resource.data.uid == request.auth.uid;
-      allow update: if isOwner(userId) && resource.data.uid == userId;
-      allow delete: if isOwner(userId) && resource.data.uid == userId;
+      allow list: if false; // User listing is not permitted.
+      allow create: if isSignedIn() && request.auth.uid == userId;
+      allow update: if isOwner(userId);
+      allow delete: if isOwner(userId);
     }
 
     /**
-     * @description Secure courses. Only the owner can create, update, or delete courses. Anyone can read the courses.
+     * @description Controls access to course documents.
      * @path /courses/{courseId}
-     * @allow (create) User with uid 'user123' can create a course with ownerId 'user123'.
-     * @allow (get, list) Anyone can read the courses.
-     * @allow (update, delete) User with uid 'user123' can update/delete a course they own.
-     * @deny (create) User with uid 'user456' cannot create a course with ownerId 'user123'.
-     * @deny (update, delete) User with uid 'user456' cannot update/delete a course owned by 'user123'.
-     * @principle Enforces document ownership for course management. Allows public read access.
+     * @allow (get, list) - Any user can read the course.
+     * @allow (create) - User with UID 'user_abc' can create a course with ownerId: 'user_abc'.
+     * @allow (update, delete) - User with UID 'user_abc' can update/delete the course if they are the owner (ownerId in the document is 'user_abc').
+     * @deny (create) - User with UID 'user_xyz' cannot create a course with ownerId: 'user_abc'.
+     * @deny (update, delete) - User with UID 'user_xyz' cannot update/delete the course, even if they know the courseId.
+     * @principle Public read, owner-only writes.  Validates ownerId on create and update.
      */
     match /courses/{courseId} {
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
       function isOwner(ownerId) {
         return request.auth.uid == ownerId;
       }
 
+      function isExistingOwner(ownerId) {
+          return isOwner(ownerId) && resource.data.ownerId == ownerId;
+      }
+
       allow get, list: if true;
-      allow create: if isOwner(request.resource.data.ownerId);
-      allow update: if isOwner(resource.data.ownerId) && resource != null;
-      allow delete: if isOwner(resource.data.ownerId) && resource != null;
+      allow create: if isSignedIn() && request.resource.data.ownerId == request.auth.uid;
+      allow update: if isSignedIn() && isExistingOwner(request.resource.data.ownerId) && request.resource.data.ownerId == resource.data.ownerId;
+      allow delete: if isSignedIn() && isExistingOwner(resource.data.ownerId);
     }
 
     /**
-     * @description Secure sessions within a course. Only the course owner can create, update, or delete sessions. Anyone can read the sessions.
+     * @description Controls access to session documents within a course.
      * @path /courses/{courseId}/sessions/{sessionId}
-     * @allow (create) User with uid 'user123' can create a session in a course they own.
-     * @allow (get, list) Anyone can read the sessions.
-     * @allow (update, delete) User with uid 'user123' can update/delete a session in a course they own.
-     * @deny (create) User with uid 'user456' cannot create a session in a course owned by 'user123'.
-     * @deny (update, delete) User with uid 'user456' cannot update/delete a session in a course owned by 'user123'.
-     * @principle Enforces document ownership for session management. Allows public read access.
+     * @allow (get, list) - Implicitly allows read access if the user can read the course.
+     * @allow (create) - Implicitly allows creation if the user owns the parent course.
+     * @allow (update, delete) - Implicitly allows modification if the user owns the parent course.
+     * @principle Access is controlled through course ownership.
      */
     match /courses/{courseId}/sessions/{sessionId} {
-        function isCourseOwner(courseId) {
-            return get(/databases/$(database)/documents/courses/$(courseId)).data.ownerId == request.auth.uid;
-        }
+      function isSignedIn() {
+        return request.auth != null;
+      }
 
-        allow get, list: if true;
-        allow create: if isCourseOwner(courseId);
-        allow update: if isCourseOwner(courseId) && resource != null;
-        allow delete: if isCourseOwner(courseId) && resource != null;
+      function isCourseOwner(courseId) {
+        return get(/databases/$(database)/documents/courses/$(courseId)).data.ownerId == request.auth.uid;
+      }
+
+      allow get, list: if true;
+      allow create: if isSignedIn() && isCourseOwner(courseId);
+      allow update: if isSignedIn() && isCourseOwner(courseId);
+      allow delete: if isSignedIn() && isCourseOwner(courseId);
     }
 
     /**
-     * @description Secure transcripts. Only the owner can create, update, or delete transcripts. Anyone can read the transcripts.
+     * @description Controls access to transcript documents.
      * @path /transcripts/{transcriptId}
-     * @allow (create) User with uid 'user123' can create a transcript with ownerId 'user123'.
-     * @allow (get, list) Anyone can read the transcripts.
-     * @allow (update, delete) User with uid 'user123' can update/delete a transcript they own.
-     * @deny (create) User with uid 'user456' cannot create a transcript with ownerId 'user123'.
-     * @deny (update, delete) User with uid 'user456' cannot update/delete a transcript owned by 'user123'.
-     * @principle Enforces document ownership for transcript management. Allows public read access.
+     * @allow (get, list) - Allows any user to read any transcript.
+     * @allow (create) - Allows a user to create a transcript if the ownerId matches the user's UID.
+     * @allow (update, delete) - Allows the owner of the transcript to update or delete it.
+     * @deny (create) - Denies creation if the ownerId does not match the user's UID.
+     * @deny (update, delete) - Denies modification or deletion if the user is not the owner.
+     * @principle Public read, owner-only writes.  Validates ownerId on create and update.
      */
     match /transcripts/{transcriptId} {
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
       function isOwner(ownerId) {
         return request.auth.uid == ownerId;
       }
 
+      function isExistingOwner(ownerId) {
+          return isOwner(ownerId) && resource.data.ownerId == ownerId;
+      }
+
       allow get, list: if true;
-      allow create: if isOwner(request.resource.data.ownerId);
-      allow update: if isOwner(resource.data.ownerId) && resource != null;
-      allow delete: if isOwner(resource.data.ownerId) && resource != null;
+      allow create: if isSignedIn() && request.resource.data.ownerId == request.auth.uid;
+      allow update: if isSignedIn() && isExistingOwner(request.resource.data.ownerId) && request.resource.data.ownerId == resource.data.ownerId;
+      allow delete: if isSignedIn() && isExistingOwner(resource.data.ownerId);
     }
   }
 }
