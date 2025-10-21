@@ -23,6 +23,7 @@ import {
   createCourse,
   createSession,
   createTranscript,
+  updateTranscript,
 } from "@/lib/data";
 import type { Course, Session, Transcript, WithId } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -42,7 +43,7 @@ import { SmartUploadCard } from "@/components/admin/smart-upload-card";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
 import { useUser, useFirestore, useCollection, useMemoFirebase } from "@/firebase";
-import { collection, query, where, orderBy } from "firebase/firestore";
+import { collection, query, where, orderBy, updateDoc } from "firebase/firestore";
 
 function StatusBadge({ status, progress }: { status: Transcript["status"], progress?: number }) {
   if (status === "Completed") {
@@ -150,7 +151,8 @@ export default function AdminDashboardPage() {
     const transcriptId = await createTranscript(firestore, transcriptData);
     
     // 4. Update the session with the transcriptId
-    await updateTranscript(firestore, transcriptId, { sessionId: sessionRef.id });
+    await updateDoc(sessionRef, { transcriptId: transcriptId });
+
 
     // 5. Update UI
     setLocalTranscripts(prev => prev.filter(t => t.id !== tempId));
@@ -246,7 +248,7 @@ export default function AdminDashboardPage() {
                   <TableCell>{transcript.sessionName}</TableCell>
                   <TableCell>{transcript.uploadDate}</TableCell>
                   <TableCell className="text-right">
-                    <StatusBadge status={transcript.status} progress={transcript.progress} />
+                    <StatusBadge status={transcript.status} progress={(transcript as any).progress} />
                   </TableCell>
                 </TableRow>
               )))}

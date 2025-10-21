@@ -1,3 +1,4 @@
+
 import {
   addDoc,
   collection,
@@ -14,7 +15,6 @@ import type { Course, Session, Transcript, WithId } from './types';
 import {
   addDocumentNonBlocking,
   deleteDocumentNonBlocking,
-  setDocumentNonBlocking,
   updateDocumentNonBlocking,
 } from '@/firebase';
 
@@ -74,13 +74,14 @@ export async function deleteCourse(firestore: Firestore, courseId: string) {
 /**
  * Creates a new session within a course.
  */
-export function createSession(
+export async function createSession(
   firestore: Firestore,
   courseId: string,
   session: Session
 ) {
   const sessionsCollection = collection(firestore, 'courses', courseId, 'sessions');
-  return addDocumentNonBlocking(sessionsCollection, session);
+  const docRef = await addDoc(sessionsCollection, session);
+  return docRef;
 }
 
 
@@ -117,11 +118,12 @@ export async function deleteSession(
 export async function createTranscript(
   firestore: Firestore,
   transcript: Transcript
-) {
-  const transcriptsCollection = collection(firestore, 'transcripts');
-  const docRef = await addDoc(transcriptsCollection, transcript);
-  return docRef.id;
+): Promise<string> {
+   const transcriptsCollection = collection(firestore, 'transcripts');
+   const docRef = await addDoc(transcriptsCollection, transcript);
+   return docRef.id;
 }
+
 
 /**
  * Updates a transcript in Firestore.
@@ -136,30 +138,30 @@ export function updateTranscript(
 }
 
 /**
- * Deletes all transcripts for a specific user.
+ * Deletes all transcripts for a specific user and updates sessions.
  */
 export async function clearAllUserTranscripts(firestore: Firestore, userId: string) {
   if (!userId) return;
 
   const batch = writeBatch(firestore);
 
-  // Delete all transcripts owned by the user
+  // 1. Delete all transcripts owned by the user
   const transcriptsQuery = query(collection(firestore, 'transcripts'), where('ownerId', '==', userId));
   const transcriptsSnapshot = await getDocs(transcriptsQuery);
   transcriptsSnapshot.forEach((doc) => {
     batch.delete(doc.ref);
   });
-
-  // Find all courses owned by the user
+  
+  // 2. Find all courses owned by the user
   const coursesQuery = query(collection(firestore, 'courses'), where('ownerId', '==', userId));
   const coursesSnapshot = await getDocs(coursesQuery);
 
-  // For each course, delete its sessions subcollection
+  // 3. For each course, find its sessions and clear the transcriptId
   for (const courseDoc of coursesSnapshot.docs) {
     const sessionsQuery = query(collection(firestore, `courses/${courseDoc.id}/sessions`));
     const sessionsSnapshot = await getDocs(sessionsQuery);
     sessionsSnapshot.forEach(sessionDoc => {
-      batch.delete(sessionDoc.ref);
+       batch.update(sessionDoc.ref, { transcriptId: "" });
     });
   }
 
