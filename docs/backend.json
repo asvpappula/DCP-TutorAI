@@ -1,0 +1,402 @@
+{
+  "entities": {
+    "Course": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Course",
+      "type": "object",
+      "description": "Represents a course offered within the DCP TutorAI platform.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the course."
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the course (e.g., 'Introduction to AI')."
+        },
+        "description": {
+          "type": "string",
+          "description": "A detailed description of the course content."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "description"
+      ]
+    },
+    "Session": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Session",
+      "type": "object",
+      "description": "Represents a tutoring session within a specific course.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the session."
+        },
+        "courseId": {
+          "type": "string",
+          "description": "Reference to Course. (Relationship: Course 1:N Session)"
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the session (e.g., 'Week 1 Review')."
+        },
+        "startTime": {
+          "type": "string",
+          "description": "The start time of the session.",
+          "format": "date-time"
+        },
+        "endTime": {
+          "type": "string",
+          "description": "The end time of the session.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "courseId",
+        "name",
+        "startTime",
+        "endTime"
+      ]
+    },
+    "Transcript": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Transcript",
+      "type": "object",
+      "description": "Represents a transcript uploaded for a specific session.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the transcript."
+        },
+        "sessionId": {
+          "type": "string",
+          "description": "Reference to Session. (Relationship: Session 1:N Transcript)"
+        },
+        "filename": {
+          "type": "string",
+          "description": "The original filename of the uploaded transcript."
+        },
+        "uploadTimestamp": {
+          "type": "string",
+          "description": "The timestamp when the transcript was uploaded.",
+          "format": "date-time"
+        },
+        "processingStatus": {
+          "type": "string",
+          "description": "The current processing status of the transcript (e.g., 'uploaded', 'processing', 'completed', 'failed')."
+        },
+        "transcriptText": {
+          "type": "string",
+          "description": "The text in the transcript."
+        }
+      },
+      "required": [
+        "id",
+        "sessionId",
+        "filename",
+        "uploadTimestamp",
+        "processingStatus",
+        "transcriptText"
+      ]
+    },
+    "Question": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Question",
+      "type": "object",
+      "description": "Represents a question asked by a student during a session.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the question."
+        },
+        "sessionId": {
+          "type": "string",
+          "description": "Reference to Session. (Relationship: Session 1:N Question)"
+        },
+        "studentId": {
+          "type": "string",
+          "description": "Unique identifier for the student who asked the question."
+        },
+        "questionText": {
+          "type": "string",
+          "description": "The actual text of the question asked."
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "The timestamp when the question was asked.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "sessionId",
+        "studentId",
+        "questionText",
+        "timestamp"
+      ]
+    },
+    "Answer": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Answer",
+      "type": "object",
+      "description": "Represents an AI-generated answer to a student's question.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the answer."
+        },
+        "questionId": {
+          "type": "string",
+          "description": "Reference to Question. (Relationship: Question 1:1 Answer)"
+        },
+        "answerText": {
+          "type": "string",
+          "description": "The actual text of the AI-generated answer."
+        },
+        "citationIds": {
+          "type": "array",
+          "description": "References to Citations. (Relationship: Answer 1:N Citation)",
+          "items": {
+            "type": "string"
+          }
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "The timestamp when the answer was generated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "questionId",
+        "answerText",
+        "citationIds",
+        "timestamp"
+      ]
+    },
+    "Citation": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Citation",
+      "type": "object",
+      "description": "Represents a citation within an AI-generated answer, linking to a specific section of a transcript.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the citation."
+        },
+        "transcriptId": {
+          "type": "string",
+          "description": "Reference to Transcript. (Relationship: Transcript 1:N Citation)"
+        },
+        "startTime": {
+          "type": "number",
+          "description": "The start time of the cited section in the transcript (in seconds)."
+        },
+        "endTime": {
+          "type": "number",
+          "description": "The end time of the cited section in the transcript (in seconds)."
+        },
+        "textExcerpt": {
+          "type": "string",
+          "description": "A short excerpt of the cited text from the transcript."
+        }
+      },
+      "required": [
+        "id",
+        "transcriptId",
+        "startTime",
+        "endTime",
+        "textExcerpt"
+      ]
+    },
+    "RateLimit": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "RateLimit",
+      "type": "object",
+      "description": "Represents rate limiting parameters for student question frequency.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the rate limit configuration."
+        },
+        "studentId": {
+          "type": "string",
+          "description": "Reference to Student. (Relationship: Student 1:N RateLimit)"
+        },
+        "requestCount": {
+          "type": "number",
+          "description": "The number of requests made by the student within the time window."
+        },
+        "timeWindowStart": {
+          "type": "string",
+          "description": "The start time of the rate limiting time window.",
+          "format": "date-time"
+        },
+        "timeWindowEnd": {
+          "type": "string",
+          "description": "The end time of the rate limiting time window.",
+          "format": "date-time"
+        },
+        "limit": {
+          "type": "number",
+          "description": "The maximum number of requests allowed within the time window."
+        }
+      },
+      "required": [
+        "id",
+        "studentId",
+        "requestCount",
+        "timeWindowStart",
+        "timeWindowEnd",
+        "limit"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/courses/{courseId}",
+        "definition": {
+          "entityName": "Course",
+          "schema": {
+            "$ref": "#/backend/entities/Course"
+          },
+          "description": "Stores course details. Accessible to admins for management.",
+          "params": [
+            {
+              "name": "courseId",
+              "description": "Unique identifier for the course."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/sessions/{sessionId}",
+        "definition": {
+          "entityName": "Session",
+          "schema": {
+            "$ref": "#/backend/entities/Session"
+          },
+          "description": "Stores session details, referencing the course ID. Accessible to admins.",
+          "params": [
+            {
+              "name": "sessionId",
+              "description": "Unique identifier for the session."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/transcripts/{transcriptId}",
+        "definition": {
+          "entityName": "Transcript",
+          "schema": {
+            "$ref": "#/backend/entities/Transcript"
+          },
+          "description": "Stores transcript data associated with a specific session. Accessible to admins.",
+          "params": [
+            {
+              "name": "transcriptId",
+              "description": "Unique identifier for the transcript."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/questions/{questionId}",
+        "definition": {
+          "entityName": "Question",
+          "schema": {
+            "$ref": "#/backend/entities/Question"
+          },
+          "description": "Stores questions asked during a session by a student. Accessible to student and admins.",
+          "params": [
+            {
+              "name": "questionId",
+              "description": "Unique identifier for the question."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/answers/{answerId}",
+        "definition": {
+          "entityName": "Answer",
+          "schema": {
+            "$ref": "#/backend/entities/Answer"
+          },
+          "description": "Stores AI-generated answers to student questions. Accessible to students and admins.",
+          "params": [
+            {
+              "name": "answerId",
+              "description": "Unique identifier for the answer."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/citations/{citationId}",
+        "definition": {
+          "entityName": "Citation",
+          "schema": {
+            "$ref": "#/backend/entities/Citation"
+          },
+          "description": "Stores citations within AI-generated answers, linking to transcript sections. Accessible to students and admins.",
+          "params": [
+            {
+              "name": "citationId",
+              "description": "Unique identifier for the citation."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/rateLimits/{rateLimitId}",
+        "definition": {
+          "entityName": "RateLimit",
+          "schema": {
+            "$ref": "#/backend/entities/RateLimit"
+          },
+          "description": "Stores rate limiting configurations for a specific user.  Accessible only to the owning user and admins.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "Unique identifier for the user."
+            },
+            {
+              "name": "rateLimitId",
+              "description": "Unique identifier for the rate limit configuration."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/roles_admin/{userId}",
+        "definition": {
+          "entityName": "admin_role",
+          "schema": {
+            "$ref": "#/backend/entities/RateLimit"
+          },
+          "description": "Existence of document grants admin access.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "Unique identifier for the user."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed to support the DCP TutorAI application, emphasizing secure, scalable, and easily maintainable data access patterns. The design prioritizes Authorization Independence, Clarity of Intent, and adherence to the principle that Rules are not Filters (QAPs). The data structure is segmented to reflect different security postures and access models.\n\n**Authorization Independence:**\nAuthorization independence is achieved primarily through path-based ownership for user-specific data (e.g., RateLimit).  For collaborative data or admin-managed data, the design relies on dedicated collections where existence implies authorization (e.g. courses, roles). There are no `get()` calls across documents to determine authorization, simplifying rules and maintaining atomicity in operations.\n\n**Structural Segregation:**\nData is segregated based on access requirements. Courses and sessions, primarily managed by admins, reside in top-level collections (`/courses`, `/sessions`). User-specific data, like rate limits, are stored under the `/users/{userId}` path, clearly delineating ownership.\n\n**Access Modeling:**\nPath-based ownership (`/users/{userId}/rateLimits/{rateLimitId}`) is used for rate limit configurations. Collaborative data (if applicable) would leverage a membership map within the relevant document (though not explicitly defined in the current data entities).\n\n**QAPs (Rules are not Filters):**\nThe structure inherently supports secure `list` operations. Because authorization is primarily based on path ownership or dedicated collections, listing documents within a path is secure without needing complex filtering within the rules. For example, listing courses is allowed for admins, and listing rate limits is restricted to the owning user.\n\nThe design avoids custom claims (DBAC) and relies solely on `request.auth.uid` for authentication, with roles managed through the existence of documents in dedicated role collections.  This simplifies security rules and reduces the risk of misconfiguration. Timestamps and other invariant data can easily be enforced through rules, ensuring data integrity."
+  }
+}
