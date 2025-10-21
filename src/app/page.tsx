@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useRef, useEffect, type FormEvent } from "react";
@@ -15,7 +16,6 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Bot, User, Send, Book, AlertCircle } from "lucide-react";
 import { ChatMessage } from "@/components/chat/chat-message";
 import { generateGroundedAnswer } from "@/ai/flows/generate-grounded-answers";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   Select,
   SelectContent,
@@ -23,8 +23,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { getCourses, getTranscripts } from "@/lib/data";
-import type { Course, Transcript } from "@/lib/types";
+import { useCollection, useUser, useFirestore, useMemoFirebase } from "@/firebase";
+import { collection, query, where } from "firebase/firestore";
+import type { Course, Transcript, WithId } from "@/lib/types";
 
 interface Message {
   role: "user" | "assistant";
@@ -32,6 +33,9 @@ interface Message {
 }
 
 export default function ChatPage() {
+  const { user } = useUser();
+  const firestore = useFirestore();
+
   const [messages, setMessages] = useState<Message[]>([
     {
       role: "assistant",
@@ -41,15 +45,27 @@ export default function ChatPage() {
   ]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [courses, setCourses] = useState<Course[]>([]);
-  const [transcripts, setTranscripts] = useState<Transcript[]>([]);
   const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    setCourses(getCourses());
-    setTranscripts(getTranscripts());
-  }, []);
+  const coursesQuery = useMemoFirebase(
+    () => (firestore ? collection(firestore, "courses") : null),
+    [firestore]
+  );
+  const { data: courses } = useCollection<Course>(coursesQuery);
+
+  const transcriptsQuery = useMemoFirebase(
+    () =>
+      firestore && selectedCourseId
+        ? query(
+            collection(firestore, "transcripts"),
+            where("courseId", "==", selectedCourseId)
+          )
+        : null,
+    [firestore, selectedCourseId]
+  );
+  const { data: transcripts } = useCollection<Transcript>(transcriptsQuery);
+
 
   const scrollToBottom = () => {
     if (scrollAreaRef.current) {
@@ -66,13 +82,8 @@ export default function ChatPage() {
     scrollToBottom();
   }, [messages]);
 
-  const selectedCourse = courses.find((c) => c.id === selectedCourseId);
-  const courseTranscript = transcripts
-    .filter((t) =>
-      selectedCourse?.sessions.some((s) => s.transcriptId === t.id)
-    )
-    .map((t) => t.content)
-    .join("\n\n---\n\n");
+  const courseTranscript =
+    transcripts?.map((t) => t.content).join("\n\n---\n\n") ?? "";
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -130,7 +141,7 @@ export default function ChatPage() {
                     {
                       role: "assistant",
                       content: `Switched to ${
-                        courses.find((c) => c.id === val)?.name
+                        courses?.find((c) => c.id === val)?.name
                       }. How can I help you?`,
                     },
                   ]);
@@ -141,7 +152,7 @@ export default function ChatPage() {
                   <SelectValue placeholder="Select a course..." />
                 </SelectTrigger>
                 <SelectContent>
-                  {courses.map((course) => (
+                  {courses?.map((course) => (
                     <SelectItem key={course.id} value={course.id}>
                       {course.name}
                     </SelectItem>

@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -23,8 +24,10 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { processNewTranscripts } from "@/ai/flows/process-new-transcripts";
-import type { Session } from "@/lib/types";
+import { createTranscript, updateDocumentNonBlocking } from "@/firebase";
+import type { Session, Transcript } from "@/lib/types";
+import { useFirestore, useUser } from "@/firebase";
+import { doc } from "firebase/firestore";
 
 const MAX_FILE_SIZE = 5000000; // 5MB
 const ACCEPTED_FILE_TYPES = ["text/plain", "text/vtt"];
@@ -46,9 +49,10 @@ const formSchema = z.object({
 type UploadTranscriptDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  session: Session;
+  session: Session & { id: string };
   courseName: string;
-  onUploadComplete: (sessionId: string, transcriptId: string, transcriptContent: string) => void;
+  courseId: string;
+  onUploadComplete: () => void;
 };
 
 export function UploadTranscriptDialog({
@@ -56,9 +60,12 @@ export function UploadTranscriptDialog({
   onOpenChange,
   session,
   courseName,
+  courseId,
   onUploadComplete,
 }: UploadTranscriptDialogProps) {
   const { toast } = useToast();
+  const { user } = useUser();
+  const firestore = useFirestore();
   const [isUploading, setIsUploading] = useState(false);
 
   const form = useForm<z.infer<typeof formSchema>>({
@@ -66,29 +73,37 @@ export function UploadTranscriptDialog({
   });
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
+    if (!firestore || !user) return;
     setIsUploading(true);
     const file = values.transcriptFile[0];
     const transcriptContent = await file.text();
 
     try {
-      const result = await processNewTranscripts({
-        transcript: transcriptContent,
-        courseName: courseName,
+      const transcriptData: Transcript = {
+        courseId,
+        courseName,
+        sessionId: session.id,
         sessionName: session.name,
+        content: transcriptContent,
+        status: "Completed",
+        uploadDate: new Date().toISOString().split("T")[0],
+        ownerId: user.uid,
+      };
+
+      const transcriptId = await createTranscript(firestore, transcriptData);
+
+      // Now, update the session document to link to this new transcript
+      const sessionDocRef = doc(firestore, `courses/${courseId}/sessions/${session.id}`);
+      updateDocumentNonBlocking(sessionDocRef, { transcriptId });
+      
+      toast({
+        title: "Upload Successful",
+        description: "Transcript has been processed and saved.",
       });
 
-      if (result.success) {
-        toast({
-          title: "Upload Successful",
-          description: "Transcript has been saved.",
-        });
-        const transcriptId = `t${Date.now()}`;
-        onUploadComplete(session.id, transcriptId, transcriptContent);
-      } else {
-        throw new Error(result.message || "Processing failed.");
-      }
-      onOpenChange(false);
+      onUploadComplete();
       form.reset();
+
     } catch (error) {
       toast({
         variant: "destructive",

@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import {
   Card,
   CardContent,
@@ -18,8 +18,13 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { getTranscripts, saveTranscripts, saveCourses, getCourses } from "@/lib/data";
-import type { Course, Session, Transcript } from "@/lib/types";
+import {
+  clearAllUserTranscripts,
+  createCourse,
+  createSession,
+  createTranscript,
+} from "@/lib/data";
+import type { Course, Session, Transcript, WithId } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -36,6 +41,8 @@ import { Trash2 } from "lucide-react";
 import { SmartUploadCard } from "@/components/admin/smart-upload-card";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
+import { useUser, useFirestore, useCollection, useMemoFirebase } from "@/firebase";
+import { collection, query, where, orderBy } from "firebase/firestore";
 
 function StatusBadge({ status, progress }: { status: Transcript["status"], progress?: number }) {
   if (status === "Completed") {
@@ -60,95 +67,98 @@ function StatusBadge({ status, progress }: { status: Transcript["status"], progr
 }
 
 export default function AdminDashboardPage() {
-  const [courses, setCourses] = useState<Course[]>([]);
-  const [transcripts, setTranscripts] = useState<Transcript[]>([]);
-  const [isClearDataOpen, setClearDataOpen] = useState(false);
+  const { user } = useUser();
+  const firestore = useFirestore();
   const { toast } = useToast();
 
+  const [isClearDataOpen, setClearDataOpen] = useState(false);
+  const [localTranscripts, setLocalTranscripts] = useState<WithId<Transcript>[]>([]);
 
-  useEffect(() => {
-    setCourses(getCourses());
-    setTranscripts(getTranscripts());
-  }, []);
 
-  const handleClearTranscripts = () => {
-    // Clear all transcripts
-    saveTranscripts([]);
-    setTranscripts([]);
+  const coursesQuery = useMemoFirebase(
+    () => (firestore && user) ? query(collection(firestore, 'courses'), where('ownerId', '==', user.uid)) : null,
+    [firestore, user]
+  );
+  const { data: courses } = useCollection<Course>(coursesQuery);
 
-    // Go through existing courses and remove transcript associations
-    const updatedCourses = courses.map(course => {
-      return {
-        ...course,
-        sessions: course.sessions.map(session => {
-          const { transcriptId, ...rest } = session;
-          return rest;
-        })
-      };
-    });
-    saveCourses(updatedCourses);
-    setCourses(updatedCourses);
+  const transcriptsQuery = useMemoFirebase(
+    () => (firestore && user) ? query(collection(firestore, 'transcripts'), where('ownerId', '==', user.uid), orderBy('uploadDate', 'desc')) : null,
+    [firestore, user]
+  );
+  const { data: firestoreTranscripts } = useCollection<Transcript>(transcriptsQuery);
+  
+  const allTranscripts = [...localTranscripts, ...(firestoreTranscripts || [])]
+    .filter((v, i, a) => a.findIndex(t => t.id === v.id) === i)
+    .sort((a,b) => new Date(b.uploadDate).getTime() - new Date(a.uploadDate).getTime());
+
+  const handleClearTranscripts = async () => {
+    if (!firestore || !user) return;
+    await clearAllUserTranscripts(firestore, user.uid);
     setClearDataOpen(false);
+    toast({
+      title: "Transcripts Cleared",
+      description: "All transcript data has been successfully deleted.",
+    });
   };
 
-  const handleUploadStart = (pendingTranscripts: Transcript[]) => {
-     setTranscripts(prev => [...pendingTranscripts, ...prev]);
+  const handleUploadStart = (pendingTranscripts: WithId<Transcript>[]) => {
+     setLocalTranscripts(prev => [...pendingTranscripts, ...prev]);
   }
 
-  const handleSingleUploadSuccess = (
-    updatedTranscript: Transcript,
-    newCourseData?: Omit<Course, 'id' | 'sessions'>,
-    courseId?: string
-  ) => {
-    setCourses(prevCourses => {
-        let finalCourses = [...prevCourses];
-        let associatedCourseId = courseId;
-        
-        // Step 1: If a new course needs to be created, create it first.
-        if (newCourseData && !courseId) {
-            const newCourse: Course = {
-                ...newCourseData,
-                id: `c${Date.now()}-${Math.random().toString(36).substring(7)}`,
-                sessions: [],
-            };
-            finalCourses.push(newCourse);
-            associatedCourseId = newCourse.id;
-        }
+ const handleSingleUploadSuccess = async (
+    tempId: string,
+    classification: { courseId: string | null; sessionName: string; newCourseName?: string; newCourseDescription?: string; },
+    transcriptContent: string
+) => {
+    if (!firestore || !user) return;
 
-        // Step 2: Add the new session to the correct course (either new or existing).
-        if (associatedCourseId) {
-            finalCourses = finalCourses.map(course => {
-                if (course.id === associatedCourseId) {
-                    const newSession: Session = {
-                        id: `s${Date.now()}-${Math.random().toString(36).substring(7)}`,
-                        name: updatedTranscript.sessionName,
-                        transcriptId: updatedTranscript.id,
-                    };
-                    return {
-                        ...course,
-                        sessions: [...course.sessions, newSession],
-                    };
-                }
-                return course;
-            });
-        }
+    let finalCourseId = classification.courseId;
+    let finalCourseName = "";
 
-        saveCourses(finalCourses);
-        return finalCourses;
-    });
+    // 1. Create a new course if needed
+    if (!finalCourseId && classification.newCourseName) {
+        const newCourse: Course = {
+            name: classification.newCourseName,
+            description: classification.newCourseDescription || 'AI-generated course description.',
+            ownerId: user.uid,
+        };
+        finalCourseId = await createCourse(firestore, newCourse);
+        finalCourseName = newCourse.name;
+    } else {
+        finalCourseName = courses?.find(c => c.id === finalCourseId)?.name || 'Unknown Course';
+    }
 
-    // Step 3: Update the placeholder transcript to its final "Completed" state.
-    setTranscripts(prevTranscripts => {
-        const newTranscripts = prevTranscripts.map(t =>
-            t.id === updatedTranscript.id ? updatedTranscript : t
-        );
-        saveTranscripts(newTranscripts);
-        return newTranscripts;
-    });
-  };
+    if (!finalCourseId) {
+        throw new Error("Could not determine a course for the transcript.");
+    }
+    
+    // 2. Create the session
+    const sessionData: Session = { name: classification.sessionName };
+    const sessionRef = await createSession(firestore, finalCourseId, sessionData);
+    
+    // 3. Create the transcript
+    const transcriptData: Transcript = {
+        courseId: finalCourseId,
+        courseName: finalCourseName,
+        sessionId: sessionRef.id,
+        sessionName: classification.sessionName,
+        content: transcriptContent,
+        status: "Completed",
+        uploadDate: new Date().toISOString().split("T")[0],
+        ownerId: user.uid,
+    };
+    const transcriptId = await createTranscript(firestore, transcriptData);
+    
+    // 4. Update the session with the transcriptId
+    await updateTranscript(firestore, transcriptId, { sessionId: sessionRef.id });
+
+    // 5. Update UI
+    setLocalTranscripts(prev => prev.filter(t => t.id !== tempId));
+};
+
 
   const handleUploadProgress = (tempId: string, progress: number) => {
-    setTranscripts(prev => prev.map(t => t.id === tempId ? {...t, progress} : t));
+    setLocalTranscripts(prev => prev.map(t => t.id === tempId ? {...t, progress} : t));
   }
 
   const handleUploadComplete = (totalFiles: number, completedCount: number) => {
@@ -168,7 +178,7 @@ export default function AdminDashboardPage() {
           </CardTitle>
           <AlertDialog open={isClearDataOpen} onOpenChange={setClearDataOpen}>
             <AlertDialogTrigger asChild>
-               <Button variant="destructive">
+               <Button variant="destructive" disabled={!user}>
                 <Trash2 className="mr-2 h-4 w-4" />
                 Clear All Transcripts
               </Button>
@@ -178,7 +188,7 @@ export default function AdminDashboardPage() {
                 <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
                 <AlertDialogDescription>
                   This action cannot be undone. This will permanently delete all
-                  transcripts and disassociate them from your courses. Your courses will not be deleted.
+                  transcripts and disassociate them from your courses. Your courses and sessions will not be deleted.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
@@ -199,7 +209,7 @@ export default function AdminDashboardPage() {
         onSingleUploadSuccess={handleSingleUploadSuccess}
         onUploadProgress={handleUploadProgress}
         onUploadComplete={handleUploadComplete}
-        courses={courses} />
+        courses={courses || []} />
 
       <Card>
         <CardHeader>
@@ -221,14 +231,14 @@ export default function AdminDashboardPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {transcripts.length === 0 ? (
+              {allTranscripts.length === 0 ? (
                  <TableRow>
                   <TableCell colSpan={4} className="h-24 text-center">
                     No transcripts found.
                   </TableCell>
                 </TableRow>
               ) : (
-              transcripts.sort((a,b) => new Date(b.uploadDate).getTime() - new Date(a.uploadDate).getTime()).map((transcript) => (
+              allTranscripts.map((transcript) => (
                 <TableRow key={transcript.id}>
                   <TableCell className="font-medium">
                     {transcript.courseName}

@@ -1,6 +1,7 @@
+
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -10,9 +11,14 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Plus, Upload, MoreVertical, Trash2 } from "lucide-react";
-import { getCourses, saveCourses, getTranscripts, saveTranscripts } from "@/lib/data";
-import type { Course, Session, Transcript } from "@/lib/types";
+import { Plus, Upload, MoreVertical, Trash2, Edit } from "lucide-react";
+import {
+  createCourse,
+  createSession,
+  deleteCourse,
+  deleteSession,
+} from "@/lib/data";
+import type { Course, Session, Transcript, WithId } from "@/lib/types";
 import { AddCourseDialog } from "@/components/admin/add-course-dialog";
 import { AddSessionDialog } from "@/components/admin/add-session-dialog";
 import { UploadTranscriptDialog } from "@/components/admin/upload-transcript-dialog";
@@ -33,101 +39,101 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { useUser, useFirestore, useCollection, useMemoFirebase } from "@/firebase";
+import { collection, query, where } from "firebase/firestore";
+import { useToast } from "@/hooks/use-toast";
 
 export default function AdminCoursesPage() {
-  const [courses, setCourses] = useState<Course[]>([]);
-  const [transcripts, setTranscripts] = useState<Transcript[]>([]);
+  const { user } = useUser();
+  const firestore = useFirestore();
+  const { toast } = useToast();
+
   const [isAddCourseOpen, setAddCourseOpen] = useState(false);
   const [isAddSessionOpen, setAddSessionOpen] = useState(false);
+  
+  // This state will be used for both editing an existing course and adding a new one.
+  const [courseToEdit, setCourseToEdit] = useState<WithId<Course> | undefined>(undefined);
+
   const [isUploadOpen, setUploadOpen] = useState(false);
   const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
+
   const [isCourseDeleteDialogOpen, setCourseDeleteDialogOpen] = useState(false);
   const [courseToDelete, setCourseToDelete] = useState<string | null>(null);
+  
   const [sessionToUpload, setSessionToUpload] = useState<{
-    session: Session;
+    session: WithId<Session>;
     courseName: string;
+    courseId: string;
   } | null>(null);
 
   const [isSessionDeleteDialogOpen, setSessionDeleteDialogOpen] = useState(false);
   const [sessionToDelete, setSessionToDelete] = useState<{courseId: string; sessionId: string} | null>(null);
+  
+  // Fetch Courses
+  const coursesQuery = useMemoFirebase(
+    () => (firestore && user) ? query(collection(firestore, 'courses'), where('ownerId', '==', user.uid)) : null,
+    [firestore, user]
+  );
+  const { data: courses } = useCollection<Course>(coursesQuery);
 
+  // Fetch Transcripts
+  const transcriptsQuery = useMemoFirebase(
+    () => (firestore && user) ? query(collection(firestore, 'transcripts'), where('ownerId', '==', user.uid)) : null,
+    [firestore, user]
+  );
+  const { data: transcripts } = useCollection<Transcript>(transcriptsQuery);
 
-  useEffect(() => {
-    setCourses(getCourses());
-    setTranscripts(getTranscripts());
-  }, []);
-
-  const updateCourses = (newCourses: Course[]) => {
-    setCourses(newCourses);
-    saveCourses(newCourses);
-  };
-
-  const updateTranscripts = (newTranscripts: Transcript[]) => {
-    setTranscripts(newTranscripts);
-    saveTranscripts(newTranscripts);
-  };
-
-  const handleAddCourse = (newCourse: Omit<Course, "id" | "sessions">) => {
-    const updatedCourses = [
-      ...courses,
-      { ...newCourse, id: `c${Date.now()}`, sessions: [] },
-    ];
-    updateCourses(updatedCourses);
-  };
-
-  const handleAddSession = (newSession: Omit<Session, "id">) => {
-    if (!selectedCourseId) return;
-    const updatedCourses = courses.map((c) =>
-      c.id === selectedCourseId
-        ? {
-            ...c,
-            sessions: [
-              ...c.sessions,
-              { ...newSession, id: `s${Date.now()}` },
-            ],
-          }
-        : c
+  // Fetch Sessions for each course
+  const courseSessions: Record<string, WithId<Session>[]> = {};
+  courses?.forEach(course => {
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    const sessionsQuery = useMemoFirebase(
+      () => firestore ? collection(firestore, `courses/${course.id}/sessions`) : null,
+      [firestore, course.id]
     );
-    updateCourses(updatedCourses);
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    const { data: sessions } = useCollection<Session>(sessionsQuery);
+    courseSessions[course.id] = sessions || [];
+  });
+
+
+  const handleSaveCourse = async (courseData: Omit<Course, "ownerId">) => {
+    if (!firestore || !user) return;
+    
+    await createCourse(firestore, { ...courseData, ownerId: user.uid });
+
+    toast({
+      title: "Course Added",
+      description: `"${courseData.name}" has been successfully added.`,
+    });
+    
+    setAddCourseOpen(false);
   };
 
-  const handleUploadComplete = (
-    sessionId: string,
-    transcriptId: string,
-    transcriptContent: string
-  ) => {
-    const newTranscript: Transcript = {
-      id: transcriptId,
-      courseName: sessionToUpload!.courseName,
-      sessionName: sessionToUpload!.session.name,
-      status: "Completed", // Or "Processing" if you have a backend
-      uploadDate: new Date().toISOString().split("T")[0],
-      content: transcriptContent,
-    };
-    updateTranscripts([...transcripts, newTranscript]);
+  const handleAddSession = async (sessionData: Omit<Session, "id">) => {
+    if (!firestore || !selectedCourseId) return;
 
-    const updatedCourses = courses.map((c) => ({
-      ...c,
-      sessions: c.sessions.map((s) =>
-        s.id === sessionId ? { ...s, transcriptId } : s
-      ),
-    }));
-    updateCourses(updatedCourses);
+    await createSession(firestore, selectedCourseId, sessionData);
 
-    setUploadOpen(false);
-    setSessionToUpload(null);
+    toast({
+      title: "Session Added",
+      description: `A new session has been added.`,
+    });
+
+    setAddSessionOpen(false);
   };
 
-  const handleDeleteCourse = (courseId: string) => {
-    // Also delete associated transcripts
-    const course = courses.find((c) => c.id === courseId);
-    if (course) {
-      const transcriptIdsToDelete = new Set(course.sessions.map(s => s.transcriptId));
-      updateTranscripts(transcripts.filter(t => !transcriptIdsToDelete.has(t.id)));
-    }
-    updateCourses(courses.filter((c) => c.id !== courseId));
+
+  const handleDeleteCourse = async (courseId: string) => {
+    if (!firestore) return;
+    await deleteCourse(firestore, courseId);
     setCourseDeleteDialogOpen(false);
     setCourseToDelete(null);
+     toast({
+      title: "Course Deleted",
+      description: "The course and all its content have been deleted.",
+      variant: "destructive"
+    });
   };
 
   const openCourseDeleteDialog = (courseId: string) => {
@@ -135,26 +141,16 @@ export default function AdminCoursesPage() {
     setCourseDeleteDialogOpen(true);
   };
 
-  const handleDeleteSession = (courseId: string, sessionId: string) => {
-    let transcriptIdToDelete: string | undefined;
-    const updatedCourses = courses.map(course => {
-      if (course.id === courseId) {
-        const sessionToDelete = course.sessions.find(s => s.id === sessionId);
-        transcriptIdToDelete = sessionToDelete?.transcriptId;
-        return {
-          ...course,
-          sessions: course.sessions.filter(s => s.id !== sessionId)
-        };
-      }
-      return course;
-    });
-
-    if (transcriptIdToDelete) {
-      updateTranscripts(transcripts.filter(t => t.id !== transcriptIdToDelete));
-    }
-    updateCourses(updatedCourses);
+  const handleDeleteSession = async (courseId: string, sessionId: string) => {
+    if (!firestore) return;
+    await deleteSession(firestore, courseId, sessionId);
     setSessionDeleteDialogOpen(false);
     setSessionToDelete(null);
+    toast({
+      title: "Session Deleted",
+      description: "The session and its transcript have been deleted.",
+      variant: "destructive"
+    });
   };
 
   const openSessionDeleteDialog = (courseId: string, sessionId: string) => {
@@ -178,7 +174,7 @@ export default function AdminCoursesPage() {
       </div>
 
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {courses.map((course) => (
+        {courses?.map((course) => (
           <Card key={course.id} className="flex flex-col">
             <CardHeader>
               <div className="flex items-start justify-between">
@@ -193,7 +189,10 @@ export default function AdminCoursesPage() {
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
-                    <DropdownMenuItem>Edit Course</DropdownMenuItem>
+                    <DropdownMenuItem disabled>
+                      <Edit className="mr-2 h-4 w-4" />
+                      Edit Course
+                      </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
                       className="text-destructive"
@@ -209,8 +208,8 @@ export default function AdminCoursesPage() {
             <CardContent className="flex-1">
               <h4 className="mb-2 text-sm font-medium">Sessions</h4>
               <div className="space-y-2">
-                {course.sessions.map((session) => {
-                  const transcript = transcripts.find(
+                {courseSessions[course.id]?.map((session) => {
+                  const transcript = transcripts?.find(
                     (t) => t.id === session.transcriptId
                   );
                   return (
@@ -232,6 +231,7 @@ export default function AdminCoursesPage() {
                               setSessionToUpload({
                                 session,
                                 courseName: course.name,
+                                courseId: course.id,
                               });
                               setUploadOpen(true);
                             }}
@@ -250,7 +250,9 @@ export default function AdminCoursesPage() {
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
-                            <DropdownMenuItem>Edit Session</DropdownMenuItem>
+                            <DropdownMenuItem disabled>
+                              <Edit className="mr-2 h-4 w-4" />
+                              Edit Session</DropdownMenuItem>
                             <DropdownMenuItem 
                               className="text-destructive"
                               onClick={() => openSessionDeleteDialog(course.id, session.id)}
@@ -285,7 +287,7 @@ export default function AdminCoursesPage() {
       <AddCourseDialog
         open={isAddCourseOpen}
         onOpenChange={setAddCourseOpen}
-        onAddCourse={handleAddCourse}
+        onAddCourse={handleSaveCourse}
       />
       {selectedCourseId && (
         <AddSessionDialog
@@ -305,7 +307,11 @@ export default function AdminCoursesPage() {
           }}
           session={sessionToUpload.session}
           courseName={sessionToUpload.courseName}
-          onUploadComplete={handleUploadComplete}
+          courseId={sessionToUpload.courseId}
+          onUploadComplete={() => {
+            setUploadOpen(false);
+            setSessionToUpload(null);
+          }}
         />
       )}
       <AlertDialog

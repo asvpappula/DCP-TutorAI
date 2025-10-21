@@ -1,36 +1,167 @@
-import type { Course, Transcript } from "./types";
+import {
+  addDoc,
+  collection,
+  deleteDoc,
+  doc,
+  getDocs,
+  query,
+  updateDoc,
+  where,
+  writeBatch,
+  type Firestore,
+} from 'firebase/firestore';
+import type { Course, Session, Transcript, WithId } from './types';
+import {
+  addDocumentNonBlocking,
+  deleteDocumentNonBlocking,
+  setDocumentNonBlocking,
+  updateDocumentNonBlocking,
+} from '@/firebase';
 
-function safeJsonParse<T>(key: string, defaultValue: T): T {
-  if (typeof window === "undefined") {
-    return defaultValue;
-  }
-  try {
-    const item = window.localStorage.getItem(key);
-    return item ? JSON.parse(item) : defaultValue;
-  } catch (error) {
-    console.warn(`Error parsing localStorage key "${key}":`, error);
-    return defaultValue;
-  }
+// =======================================================================
+// COURSES
+// =======================================================================
+
+/**
+ * Creates a new course in Firestore.
+ */
+export async function createCourse(
+  firestore: Firestore,
+  course: Course
+): Promise<string> {
+  const coursesCollection = collection(firestore, 'courses');
+  const docRef = await addDoc(coursesCollection, course);
+  return docRef.id;
 }
 
-// Courses
-export const getCourses = (): Course[] => {
-  return safeJsonParse<Course[]>("courses", []);
-};
-
-export const saveCourses = (courses: Course[]) => {
-  if (typeof window !== "undefined") {
-    window.localStorage.setItem("courses", JSON.stringify(courses));
-  }
-};
-
-// Transcripts
-export const getTranscripts = (): Transcript[] => {
-    return safeJsonParse<Transcript[]>("transcripts", []);
+/**
+ * Updates an existing course in Firestore.
+ */
+export function updateCourse(
+  firestore: Firestore,
+  courseId: string,
+  course: Partial<Course>
+) {
+  const courseDoc = doc(firestore, 'courses', courseId);
+  updateDocumentNonBlocking(courseDoc, course);
 }
 
-export const saveTranscripts = (transcripts: Transcript[]) => {
-    if (typeof window !== "undefined") {
-        window.localStorage.setItem("transcripts", JSON.stringify(transcripts));
-    }
+/**
+ * Deletes a course and all of its associated sessions and transcripts.
+ */
+export async function deleteCourse(firestore: Firestore, courseId: string) {
+  const batch = writeBatch(firestore);
+
+  // 1. Delete all transcripts associated with the course
+  const transcriptsCollection = collection(firestore, 'transcripts');
+  const q = query(transcriptsCollection, where('courseId', '==', courseId));
+  const querySnapshot = await getDocs(q);
+  querySnapshot.forEach((doc) => {
+    batch.delete(doc.ref);
+  });
+
+  // 2. Delete the course itself (sessions are a sub-collection and will be removed)
+  const courseDoc = doc(firestore, 'courses', courseId);
+  batch.delete(courseDoc);
+
+  await batch.commit();
+}
+
+// =======================================================================
+// SESSIONS
+// =======================================================================
+
+/**
+ * Creates a new session within a course.
+ */
+export function createSession(
+  firestore: Firestore,
+  courseId: string,
+  session: Session
+) {
+  const sessionsCollection = collection(firestore, 'courses', courseId, 'sessions');
+  return addDocumentNonBlocking(sessionsCollection, session);
+}
+
+
+/**
+ * Deletes a session from a course and its associated transcript.
+ */
+export async function deleteSession(
+  firestore: Firestore,
+  courseId: string,
+  sessionId: string
+) {
+  const sessionDoc = doc(firestore, `courses/${courseId}/sessions/${sessionId}`);
+  
+  // Find the transcriptId to delete the transcript document as well
+  const transcriptsQuery = query(collection(firestore, 'transcripts'), where('sessionId', '==', sessionId));
+  const transcriptSnapshot = await getDocs(transcriptsQuery);
+
+  if (!transcriptSnapshot.empty) {
+    const transcriptDoc = transcriptSnapshot.docs[0];
+    deleteDocumentNonBlocking(transcriptDoc.ref);
+  }
+
+  deleteDocumentNonBlocking(sessionDoc);
+}
+
+
+// =======================================================================
+// TRANSCRIPTS
+// =======================================================================
+
+/**
+ * Creates a new transcript document in Firestore.
+ */
+export async function createTranscript(
+  firestore: Firestore,
+  transcript: Transcript
+) {
+  const transcriptsCollection = collection(firestore, 'transcripts');
+  const docRef = await addDoc(transcriptsCollection, transcript);
+  return docRef.id;
+}
+
+/**
+ * Updates a transcript in Firestore.
+ */
+export function updateTranscript(
+  firestore: Firestore,
+  transcriptId: string,
+  data: Partial<Transcript>
+) {
+  const transcriptDoc = doc(firestore, 'transcripts', transcriptId);
+  updateDocumentNonBlocking(transcriptDoc, data);
+}
+
+/**
+ * Deletes all transcripts for a specific user.
+ */
+export async function clearAllUserTranscripts(firestore: Firestore, userId: string) {
+  if (!userId) return;
+
+  const batch = writeBatch(firestore);
+
+  // Delete all transcripts owned by the user
+  const transcriptsQuery = query(collection(firestore, 'transcripts'), where('ownerId', '==', userId));
+  const transcriptsSnapshot = await getDocs(transcriptsQuery);
+  transcriptsSnapshot.forEach((doc) => {
+    batch.delete(doc.ref);
+  });
+
+  // Find all courses owned by the user
+  const coursesQuery = query(collection(firestore, 'courses'), where('ownerId', '==', userId));
+  const coursesSnapshot = await getDocs(coursesQuery);
+
+  // For each course, delete its sessions subcollection
+  for (const courseDoc of coursesSnapshot.docs) {
+    const sessionsQuery = query(collection(firestore, `courses/${courseDoc.id}/sessions`));
+    const sessionsSnapshot = await getDocs(sessionsQuery);
+    sessionsSnapshot.forEach(sessionDoc => {
+      batch.delete(sessionDoc.ref);
+    });
+  }
+
+  await batch.commit();
 }

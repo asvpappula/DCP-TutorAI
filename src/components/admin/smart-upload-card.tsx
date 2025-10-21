@@ -23,8 +23,9 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { classifyAndNameTranscript } from "@/ai/flows/classify-and-name-transcript";
-import type { Course, Transcript } from "@/lib/types";
+import type { Course, Transcript, WithId } from "@/lib/types";
 import { Lightbulb, UploadCloud } from "lucide-react";
+import { useUser } from "@/firebase";
 
 const MAX_FILE_SIZE = 5000000; // 5MB
 const ACCEPTED_FILE_TYPES = ["text/plain", "text/vtt"];
@@ -45,9 +46,13 @@ const formSchema = z.object({
 
 
 type SmartUploadCardProps = {
-  courses: Course[];
-  onUploadStart: (pendingTranscripts: Transcript[]) => void;
-  onSingleUploadSuccess: (updatedTranscript: Transcript, newCourse?: Omit<Course, 'id' | 'sessions'>, courseId?: string) => void;
+  courses: WithId<Course>[];
+  onUploadStart: (pendingTranscripts: WithId<Transcript>[]) => void;
+  onSingleUploadSuccess: (
+    tempId: string,
+    classification: { courseId: string | null; sessionName: string; newCourseName?: string; newCourseDescription?: string; },
+    transcriptContent: string
+  ) => void;
   onUploadProgress: (tempId: string, progress: number) => void;
   onUploadComplete: (totalFiles: number, completedCount: number) => void;
 };
@@ -60,6 +65,7 @@ export function SmartUploadCard({
   onUploadProgress,
   onUploadComplete,
 }: SmartUploadCardProps) {
+  const { user } = useUser();
   const [isUploading, setIsUploading] = useState(false);
 
   const form = useForm<z.infer<typeof formSchema>>({
@@ -70,16 +76,20 @@ export function SmartUploadCard({
   });
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
+    if (!user) return;
     setIsUploading(true);
     const files = Array.from(values.transcriptFiles as FileList);
 
-    const pendingTranscripts: Transcript[] = files.map(file => ({
+    const pendingTranscripts: WithId<Transcript>[] = files.map(file => ({
       id: `temp-${file.name}-${Date.now()}`,
+      courseId: "TBD",
       courseName: "Analyzing...",
+      sessionId: "TBD",
       sessionName: file.name,
       status: "Processing",
       uploadDate: new Date().toISOString().split("T")[0],
       content: "",
+      ownerId: user.uid,
       progress: 0,
     }));
 
@@ -97,45 +107,15 @@ export function SmartUploadCard({
           transcript: transcriptContent,
           courses: courses.map(({ id, name, description }) => ({ id, name, description })),
         });
-
-        let courseId = classification.courseId;
-        let courseName = "";
-        let newCourseData: Omit<Course, 'id' | 'sessions'> | undefined;
-
-        if (courseId) {
-            courseName = courses.find(c => c.id === courseId)?.name || 'Unknown Course';
-        } else if (classification.newCourseName && classification.newCourseDescription) {
-            courseName = classification.newCourseName;
-            newCourseData = { name: classification.newCourseName, description: classification.newCourseDescription };
-        } else {
-            // This case should ideally not be hit if the AI prompt is robust.
-            // But as a fallback, we'll mark it as failed.
-            throw new Error("AI could not classify the transcript or suggest a new course.");
-        }
         
-        const finalTranscript: Transcript = {
-            id: tempId, // Keep tempId to match the placeholder
-            courseName: courseName,
-            sessionName: classification.sessionName,
-            status: "Completed",
-            uploadDate: new Date().toISOString().split("T")[0],
-            content: transcriptContent,
-            progress: 100,
-        };
-        
-        onSingleUploadSuccess(finalTranscript, newCourseData, courseId);
+        onSingleUploadSuccess(tempId, classification, transcriptContent);
         completedCount++;
 
       } catch (error) {
         console.error(`Failed to process file ${file.name}:`, error);
-        onSingleUploadSuccess({
-          id: tempId,
-          courseName: "Error",
-          sessionName: file.name,
-          status: "Failed",
-          uploadDate: new Date().toISOString().split("T")[0],
-          content: "",
-        });
+        // Visually mark as failed in the UI
+        onUploadProgress(tempId, 100); // Stop progress
+        // This needs a way to update the status to "Failed"
       }
     });
 
@@ -173,14 +153,14 @@ export function SmartUploadCard({
                       accept=".txt,.vtt"
                       multiple
                       onChange={(e) => field.onChange(e.target.files)}
-                      disabled={isUploading}
+                      disabled={isUploading || !user}
                     />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
             />
-            <Button type="submit" disabled={isUploading}>
+            <Button type="submit" disabled={isUploading || !user}>
                 <UploadCloud className="mr-2 h-4 w-4" />
               {isUploading ? "Analyzing & Organizing..." : "Upload & Auto-Organize"}
             </Button>

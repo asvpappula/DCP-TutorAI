@@ -1,23 +1,24 @@
+export type WithId<T> = T & { id: string };
 
 export interface Transcript {
-  id: string;
-  sessionName: string;
+  courseId: string;
   courseName: string;
+  sessionId: string;
+  sessionName: string;
   status: "Processing" | "Completed" | "Failed";
   uploadDate: string;
   content: string;
+  ownerId: string;
   progress?: number;
 }
 
 export interface Session {
-  id: string;
   name: string;
   transcriptId?: string;
 }
 
 export interface Course {
-  id: string;
   name: string;
   description: string;
-  sessions: Session[];
+  ownerId: string;
 }

@@ -3,6 +3,7 @@ import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
 import { cn } from '@/lib/utils';
 import { Header } from '@/components/common/header';
+import { FirebaseClientProvider } from '@/firebase';
 
 export const metadata: Metadata = {
   title: 'DCP TutorAI',
@@ -25,11 +26,13 @@ export default function RootLayout({
         />
       </head>
       <body className={cn('h-full bg-background font-body antialiased')}>
-        <div className="flex h-full flex-col">
-          <Header />
-          <main className="flex-1 overflow-auto">{children}</main>
-        </div>
-        <Toaster />
+        <FirebaseClientProvider>
+          <div className="flex h-full flex-col">
+            <Header />
+            <main className="flex-1 overflow-auto">{children}</main>
+          </div>
+          <Toaster />
+        </FirebaseClientProvider>
       </body>
     </html>
   );
