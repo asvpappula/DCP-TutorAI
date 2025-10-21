@@ -24,7 +24,8 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { createTranscript, updateDocumentNonBlocking } from "@/firebase";
+import { createTranscript } from "@/lib/data";
+import { updateDocumentNonBlocking } from "@/firebase";
 import type { Session, Transcript } from "@/lib/types";
 import { useFirestore, useUser } from "@/firebase";
 import { doc } from "firebase/firestore";
